@@ -317,10 +317,10 @@ describe("settings", () => {
     );
     expect(res.status).toBe(302);
     const to = new URL(res.headers.get("Location") ?? "");
-    expect(to.hostname).toContain("4242-id");
+    expect(to.hostname).toContain("id-4242");
     expect(to.pathname).toBe("/login");
     const back = new URL(to.searchParams.get("redirect") ?? "");
-    expect(back.hostname).toContain("4242-pit");
+    expect(back.hostname).toContain("pit-4242");
     expect(back.pathname + back.search).toBe("/scope/?log=a_Qual-1.wpilog");
 
     const elsewhere = await call(
@@ -598,7 +598,7 @@ describe("built-in assets", () => {
       );
     },
   } as unknown as Fetcher;
-  const base = "https://1648-pit.example/scope/bundledAssets/Robot_Kit";
+  const base = "https://pit-1648.example/scope/bundledAssets/Robot_Kit";
 
   it("sends a model from its gzipped copy, and anything else as it is", async () => {
     files.set(

@@ -119,7 +119,7 @@ describe("the public demo", () => {
 
   it("leaves other teams' text alone", async () => {
     const res = await send(
-      `https://${site.team.number}-orders.${site.platformDomain}/api/requests`,
+      `https://orders-${site.team.number}.${site.platformDomain}/api/requests`,
       "POST",
       { name: "Anything I like" },
     );

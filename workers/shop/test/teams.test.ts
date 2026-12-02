@@ -137,7 +137,7 @@ describe("Onshape", () => {
     });
     expect(JSON.stringify(mine)).not.toContain("a-secret-key");
     expect(mine.webhookUrl).toBe(
-      `https://${a.teamId.replace("frc", "")}-shop.frcgearbox.com/api/onshape/events`,
+      `https://shop-${a.teamId.replace("frc", "")}.frcgearbox.com/api/onshape/events`,
     );
     expect(await jsonAs(b.admin, "/admin/onshape/config")).toMatchObject({
       documentId: "",

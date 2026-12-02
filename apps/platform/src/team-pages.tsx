@@ -2,6 +2,7 @@
 import {
   type Program,
   parseTeamId,
+  teamAddressOf,
   teamAppUrl,
   teamIdFor,
   teamLabel,
@@ -215,8 +216,8 @@ export function TeamNotFoundPage() {
 export function NotFoundPage() {
   const [params] = useSearchParams();
   const host = (params.get("host") ?? "").slice(0, 253);
-  // <label>-<something>: a team's address with an app that doesn't exist.
-  const team = teamOfHostLabel(host.match(/^((?:ftc)?\d{1,5})-/)?.[1] ?? "");
+  // <something>-<label>: a team's address with an app that doesn't exist.
+  const team = teamAddressOf(host)?.team ?? null;
 
   return (
     <Page>

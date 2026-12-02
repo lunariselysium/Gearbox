@@ -37,12 +37,12 @@ export function parsePitUrl(value: string): string | null {
 const pitSetting = setting("PIT_URL");
 const pitUrl = pitSetting ? parsePitUrl(pitSetting) : null;
 if (pitSetting && !pitUrl) {
-  fail("PIT_URL must be an address like https://1648-pit.frcgearbox.com.");
+  fail("PIT_URL must be an address like https://pit-1648.frcgearbox.com.");
 }
 
 /**
  * `--dev` (`pnpm --filter @g3/pit-log-downloader start -- --dev`): pair with the team's Pit under
- * `pnpm dev`, through the dev gateway (http://1648-pit.gearbox.localhost:8796), whose address is
+ * `pnpm dev`, through the dev gateway (http://pit-1648.gearbox.localhost:8796), whose address is
  * in the repo's .dev-ports.json.
  */
 function devGateway() {
@@ -71,8 +71,8 @@ export const config = {
 
 /**
  * A team's Pit, by its id ("frc1648", "ftc12345"; "<team>" for a hint): PIT_URL, else its usual
- * address (https://1648-pit.frcgearbox.com, https://ftc12345-pit.frcgearbox.com), or with --dev its
- * address on the dev gateway (http://1648-pit.gearbox.localhost:8796).
+ * address (https://pit-1648.frcgearbox.com, https://pit-ftc12345.frcgearbox.com), or with --dev its
+ * address on the dev gateway (http://pit-1648.gearbox.localhost:8796).
  */
 export const pitUrlFor = (teamId: string) =>
   config.pitUrl ?? teamAppUrlVia(config.devGateway ?? undefined, teamId, "pit");

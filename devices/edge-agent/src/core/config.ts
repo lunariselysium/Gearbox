@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { currentTeamHost } from "@g3/site-config";
+
 export interface AgentConfig {
-  /** Base URL of workers/edge's API, e.g. https://edge.<domain>/api */
+  /** Base URL of workers/edge's API, e.g. https://edge-1648.<platform>/api */
   workerUrl: string;
   /** This box's key, written into agent.env by `g3-edge-agent pair`. */
   agentKey: string;
@@ -58,11 +60,29 @@ function int(name: string, fallback: number) {
   return value;
 }
 
+/**
+ * The worker's API base without a trailing slash, at its current address: a box set up with the
+ * old, team-first one (https://1648-edge.<platform>/api) uses edge-1648. The gateway redirects
+ * every other request from the old form, but a WebSocket upgrade (the box's link) can't follow one.
+ */
+export function workerUrlOf(value: string): string {
+  const trimmed = value.trim().replace(/\/$/, "");
+  try {
+    const url = new URL(trimmed);
+    const current = currentTeamHost(url.hostname);
+    if (!current) return trimmed;
+    url.hostname = current;
+    return url.toString().replace(/\/$/, "");
+  } catch {
+    return trimmed;
+  }
+}
+
 /** Reads config from the environment (systemd loads /etc/g3-edge/agent.env). */
 export function loadConfig(): AgentConfig {
   const stateDir = (process.env.EDGE_STATE_DIR ?? "/var/lib/g3-edge").replace(/\/$/, "");
   return {
-    workerUrl: required("EDGE_WORKER_URL").replace(/\/$/, ""),
+    workerUrl: workerUrlOf(required("EDGE_WORKER_URL")),
     agentKey: required("EDGE_AGENT_KEY"),
     dbPath: process.env.EDGE_DB_PATH ?? `${stateDir}/agent.db`,
     stateDir,

@@ -104,7 +104,7 @@ describe("who may use the console", () => {
         origin,
       });
     expect((await suspend(null)).status).toBe(403);
-    expect((await suspend(`https://1234-orders.${site.platformDomain}`)).status).toBe(403);
+    expect((await suspend(`https://orders-1234.${site.platformDomain}`)).status).toBe(403);
     expect((await suspend(`https://admin.${site.domain}`)).status).toBe(403);
     expect((await suspend(`https://admin.${site.platformDomain}`)).status).toBe(200);
   });

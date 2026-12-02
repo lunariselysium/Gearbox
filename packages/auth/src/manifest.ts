@@ -108,7 +108,7 @@ export type AppService = {
 };
 
 export type AppManifest = {
-  /** The app's name in site.ts: its address (<number>-<app>) and its key everywhere. */
+  /** The app's name in site.ts: its address (<app>-<number>) and its key everywhere. */
   slug: AppName;
   name: string;
   /** One sentence for the app library. */

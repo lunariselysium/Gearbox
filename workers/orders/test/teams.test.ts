@@ -284,7 +284,7 @@ describe("approval messages", () => {
     const [dm] = await sent();
     expect(dm.userIds).toEqual([requester.id]);
     expect(dm.text).toContain("Hex bearing");
-    expect(dm.text).toContain(`${team.teamId.replace("frc", "")}-orders.`);
+    expect(dm.text).toContain(`orders-${team.teamId.replace("frc", "")}.`);
   });
 });
 

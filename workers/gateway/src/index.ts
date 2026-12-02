@@ -6,18 +6,20 @@ import {
   DEV_DOMAIN,
   DOCS_HOSTS,
   TEAM_HOST_APPS,
+  currentTeamHost,
   demoTeamId,
   isAllowedOrigin,
   isStaging,
+  parseTeamAddressLabel,
   platformHost,
   platformLabel,
   portalAppLabels,
   site,
+  teamAddressLabel,
   teamAppUrl,
   teamAppUrlVia,
   teamHostLabel,
   teamKey,
-  teamOfHostLabel,
 } from "@g3/site-config";
 import devPorts from "../../../.dev-ports.json";
 import { limitRequestBody } from "./body-limit";
@@ -34,9 +36,16 @@ import { type RateLimitEnv, checkRateLimit } from "./rate-limit";
 //   admin.<platform>/              → the platform worker: the operators' console
 //   docs.<platform>/               → the platform worker: the docs (setting up and using each app)
 //   <number>.<platform>/...        → that FRC team's home (Portal)
-//   <number>-<app>.<platform>/...  → the app, for FRC team <number>
-//   ftc<number>.<platform>/..., ftc<number>-<app>.<platform>/...
+//   <app>-<number>.<platform>/...  → the app, for FRC team <number>
+//   ftc<number>.<platform>/..., <app>-ftc<number>.<platform>/...
 //                                  → the same, for FTC team <number>
+//   <number>-<app>.<platform>/...  → the old, team-first form: a page saying the address changed,
+//                                    with Continue to <app>-<number>; anything else a 308 (WebSocket
+//                                    upgrades, which can't follow a redirect, are still forwarded:
+//                                    an edge box's link, until its agent rewrites its address)
+//   <slug>-external-<number>.<platform>
+//                                  → a team's own app on its own server (planned:
+//                                    docs/roadmap/connections.md); "No such app" for now
 //   <any of those>/api/~<app>/...  → another app's /api/..., for the same team: how one app's page
 //                                    calls another's API (`apiPath` in @g3/site-config)
 //   demo.<platform>/               → redirected to the public demo team's home (roadmap Phase 5)
@@ -50,11 +59,11 @@ import { type RateLimitEnv, checkRateLimit } from "./rate-limit";
 //
 // Local dev (roadmap 2.9; `LOCAL_DEV` in wrangler.toml's dev settings, `pnpm dev`): the gateway
 // runs on one port (8796), with gearbox.localhost standing for the platform's domain:
-// gearbox.localhost:8796 is the platform, 9999-orders.gearbox.localhost:8796 team 9999's Orders,
-// 1648-id.gearbox.localhost:8796 this team's G3ID. /api goes to each app's local worker, pages to its Vite dev server (.dev-ports.json).
+// gearbox.localhost:8796 is the platform, orders-9999.gearbox.localhost:8796 team 9999's Orders,
+// id-1648.gearbox.localhost:8796 this team's G3ID. /api goes to each app's local worker, pages to its Vite dev server (.dev-ports.json).
 //
 // Staging (roadmap 0.2, `define` in wrangler.toml's [env.staging]): the same, with every platform
-// address staging's (`platformHost` in @g3/site-config): 1648-orders-dev.g3robotics.com, the
+// address staging's (`platformHost` in @g3/site-config): orders-1648-dev.g3robotics.com, the
 // platform at dev.g3robotics.com. Its routes are only those names, and G3's retired addresses stay
 // production's.
 //
@@ -186,13 +195,12 @@ export function route(hostname: string): Route | "unknown app" | null {
   const known = PLATFORM_ROUTES.get(hostname);
   if (known) return known;
   const label = platformLabel(hostname);
-  if (!label) return null;
-  const match = label.match(/^((?:ftc)?[1-9]\d*)(?:-(.+))?$/);
-  const team = match ? teamOfHostLabel(match[1]) : null;
-  if (!match || !team) return null;
-  const app = match[2] === undefined ? "portal" : TEAM_HOST_APP.get(match[2]);
+  const found = label ? parseTeamAddressLabel(label) : null;
+  if (!found) return null;
+  // A team's own app (docs/roadmap/connections.md) isn't served yet.
+  const app = found.app === null ? "portal" : found.external ? null : TEAM_HOST_APP.get(found.app);
   if (!app) return "unknown app";
-  return { app, team };
+  return { app, team: found.team };
 }
 
 /**
@@ -271,10 +279,33 @@ const appEnabled = (apps: OnApps, app: Worker) =>
 /** The same page at the team's new address (a team that moved: see above). */
 function movedPage(url: URL, from: string, to: string): Response {
   const [first, ...rest] = url.hostname.split(".");
-  const label = first.replace(new RegExp(`^${teamHostLabel(from)}(?=-|$)`), teamHostLabel(to));
+  // The team's part ends the label (orders-1648), or comes before staging's suffix (orders-1648-dev).
+  const end = `(?=$|${site.staging.suffix}$)`;
+  const label = first.replace(
+    new RegExp(`(?<=^|-)${teamHostLabel(from)}${end}`),
+    teamHostLabel(to),
+  );
   const moved = new URL(url);
   moved.hostname = [label, ...rest].join(".");
   return Response.redirect(moved.toString(), 302);
+}
+
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
+
+/** An old, team-first address (see above): a page saying so, with Continue to the new one. */
+function addressChanged(to: string): Response {
+  const href = escapeHtml(to);
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>This address has changed</title><style>body{font-family:system-ui,sans-serif;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f6f7;color:#1a1a1a}main{max-width:30rem;padding:1.5rem}p{line-height:1.5}code{word-break:break-all}a.continue{display:inline-block;margin-top:.5rem;padding:.6rem 1.4rem;border-radius:.5rem;background:#1a1a1a;color:#fff;text-decoration:none;font-weight:600}@media (prefers-color-scheme:dark){body{background:#171717;color:#ededed}a.continue{background:#ededed;color:#171717}}</style></head><body><main><h1>This address has changed</h1><p>Gearbox addresses now start with the app's name. Update your bookmarks and anything else that saved this address. The new one is:</p><p><code>${href}</code></p><a class="continue" href="${href}">Continue</a></main></body></html>`;
+  return new Response(body, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }
 
 /** A team whose data is moving to its new id (see above): a short page, or 503 for an API call. */
@@ -322,10 +353,11 @@ function platformOrigin(url: URL, local: boolean): string {
   return `${url.protocol}//${DEV_DOMAIN}${url.port ? `:${url.port}` : ""}`;
 }
 
-/** The team's home for a team address: <label>-<app>.<domain> → <label>.<domain>. */
-function homeOf(url: URL, local: boolean): string {
-  const [first, ...rest] = url.hostname.split(".");
-  const label = first.split("-")[0];
+/** The team's home for a team address: <app>-<label>.<domain> → <label>.<domain>. */
+function homeOf(url: URL, team: string | null, local: boolean): string {
+  if (team === null) return platformOrigin(url, local);
+  const [, ...rest] = url.hostname.split(".");
+  const label = teamAddressLabel(team, null);
   if (!local) return `https://${platformHost(label)}`;
   return `${url.protocol}//${[label, ...rest].join(".")}${url.port ? `:${url.port}` : ""}`;
 }
@@ -439,6 +471,17 @@ export default {
       const home = teamAppUrlVia(local ? url.origin : undefined, demoTeamId, "portal");
       return Response.redirect(`${home}/`, 302);
     }
+    // The old, team-first form (1648-orders): a page says the address changed, with Continue to
+    // the same page at the current one; anything else is redirected there (308 keeps an API call's
+    // method and body). A WebSocket upgrade can't follow a redirect, so an edge box's link on its
+    // old address is still forwarded until its agent rewrites the address itself.
+    const current = currentTeamHost(url.hostname);
+    if (current && request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+      const moved = new URL(url);
+      moved.hostname = current;
+      if (wantsPage(request, url)) return addressChanged(moved.toString());
+      return Response.redirect(moved.toString(), 308);
+    }
     const target = route(host);
     // Any other name on the platform's domain is nothing: the platform's not-found page.
     if (target === null && platformLabel(host) !== null) {
@@ -492,9 +535,10 @@ export default {
     // Edge has no pages (docs/roadmap/edge.md): its address is only for boxes' API calls, and its
     // Boxes page is in the team's home's admin.
     if (target.app === "edge" && !isApiCall) {
-      return Response.redirect(`${homeOf(url, local)}/admin/boxes`, 302);
+      return Response.redirect(`${homeOf(url, team, local)}/admin/boxes`, 302);
     }
-    if (!appEnabled(apps, target.app)) return notEnabled(request, target.app, homeOf(url, local));
+    if (!appEnabled(apps, target.app))
+      return notEnabled(request, target.app, homeOf(url, team, local));
 
     const isApi = isApiCall;
     // An installed app's icons, in the team's color (./icons.ts).
@@ -548,7 +592,7 @@ export default {
     if (other) {
       if (!(other[1] in BINDINGS)) return json(404, "No such app.");
       app = other[1] as Worker;
-      if (!appEnabled(apps, app)) return notEnabled(request, app, homeOf(url, local));
+      if (!appEnabled(apps, app)) return notEnabled(request, app, homeOf(url, team, local));
       url.pathname = `/api${other[2] ?? "/"}`;
     }
     if (url.pathname === "/api/internal" || url.pathname.startsWith("/api/internal/")) {

@@ -6,7 +6,7 @@ import { teams } from "../db/schema";
 import { requestTeamId } from "../lib/team";
 import type { AppEnv } from "../types";
 
-// Public facts about a team. The gateway asks here whether a <number>-<app> hostname's team
+// Public facts about a team. The gateway asks here whether a <app>-<number> hostname's team
 // exists; the sign-in page asks which team it's for.
 
 const findTeam = (env: AppEnv["Bindings"], id: string) =>

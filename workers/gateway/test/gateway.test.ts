@@ -20,37 +20,37 @@ const routed = async (url: string, init?: RequestInit) =>
 
 describe("gateway", () => {
   it("sends Edge's pages to the team home's Boxes page, and its API to Edge", async () => {
-    const page = await gateway(`${team(`${ours}-edge`)}/boxes`, { redirect: "manual" });
+    const page = await gateway(`${team(`edge-${ours}`)}/boxes`, { redirect: "manual" });
     expect(page.status).toBe(302);
     expect(page.headers.get("Location")).toBe(`${team(`${ours}`)}/admin/boxes`);
-    expect((await routed(`${team(`${ours}-edge`)}/api/agent/connect`)).app).toBe("EDGE");
+    expect((await routed(`${team(`edge-${ours}`)}/api/agent/connect`)).app).toBe("EDGE");
   });
 
   it("sends each app's address to its worker, page and /api alike", async () => {
-    expect(await routed(`${team(`${ours}-orders`)}/lists/4?x=1`)).toMatchObject({
+    expect(await routed(`${team(`orders-${ours}`)}/lists/4?x=1`)).toMatchObject({
       app: "ORDERS",
-      host: `${ours}-orders.${site.platformDomain}`,
+      host: `orders-${ours}.${site.platformDomain}`,
       path: "/lists/4?x=1",
     });
-    expect((await routed(`${team(`${ours}-orders`)}/api/requests`)).path).toBe("/api/requests");
-    expect((await routed(`${team(`${ours}-id`)}/`)).app).toBe("G3ID");
+    expect((await routed(`${team(`orders-${ours}`)}/api/requests`)).path).toBe("/api/requests");
+    expect((await routed(`${team(`id-${ours}`)}/`)).app).toBe("G3ID");
     expect((await routed(`${team(`${ours}`)}/`)).app).toBe("PORTAL");
-    expect((await routed(`${team(`${ours}-attendance`)}/`)).app).toBe("ATTENDANCE");
-    expect((await routed(`${team(`${ours}-inventory`)}/`)).app).toBe("INVENTORY");
-    expect((await routed(`${team(`${ours}-schedule`)}/`)).app).toBe("SCHEDULE");
+    expect((await routed(`${team(`attendance-${ours}`)}/`)).app).toBe("ATTENDANCE");
+    expect((await routed(`${team(`inventory-${ours}`)}/`)).app).toBe("INVENTORY");
+    expect((await routed(`${team(`schedule-${ours}`)}/`)).app).toBe("SCHEDULE");
   });
 
   it("answers the retired api.<app> addresses with the app's address to use instead", async () => {
     const res = await gateway(`https://api.g3id.${site.domain}/auth/google/callback?code=abc`);
     expect(res.status).toBe(410);
-    expect(await res.json()).toMatchObject({ use: `${team(`${ours}-id`)}/api` });
+    expect(await res.json()).toMatchObject({ use: `${team(`id-${ours}`)}/api` });
     expect((await gateway(`https://api.scouting.${site.domain}/scouting/me`)).status).toBe(410);
     // A hostname that merely starts with "api." still goes where its DNS points.
     expect(await routed(`https://api.example.${site.domain}/x`)).toMatchObject({ app: "origin" });
   });
 
   it("keeps the method, headers and body", async () => {
-    const echoed = await routed(`${team(`${ours}-shop`)}/api/print`, {
+    const echoed = await routed(`${team(`shop-${ours}`)}/api/print`, {
       method: "POST",
       headers: { "Content-Type": "application/pdf" },
       body: "%PDF",
@@ -80,18 +80,18 @@ const ours = site.team.number;
 const team = (host: string) => `https://${host}.${site.platformDomain}`;
 
 describe("team addresses", () => {
-  it("sends <number>-<app> to the app and <number> to the team's home, for that team", async () => {
-    expect(await routed(`${team("4242-orders")}/api/requests`)).toMatchObject({
+  it("sends <app>-<number> to the app and <number> to the team's home, for that team", async () => {
+    expect(await routed(`${team("orders-4242")}/api/requests`)).toMatchObject({
       app: "ORDERS",
       path: "/api/requests",
       team: "frc4242",
     });
-    expect(await routed(`${team(`${ours}-skill-tree`)}/`)).toMatchObject({
+    expect(await routed(`${team(`skill-tree-${ours}`)}/`)).toMatchObject({
       app: "SKILL_TREE",
       team: `frc${ours}`,
     });
     expect(await routed(`${team("4242")}/`)).toMatchObject({ app: "PORTAL", team: "frc4242" });
-    expect(await routed(`${team(`${ours}-id`)}/login`)).toMatchObject({
+    expect(await routed(`${team(`id-${ours}`)}/login`)).toMatchObject({
       app: "G3ID",
       team: `frc${ours}`,
     });
@@ -102,7 +102,7 @@ describe("team addresses", () => {
       headers: { Accept: "text/html" },
     });
     expect(page.status).toBe(410);
-    expect(await page.text()).toContain(team(`${ours}-shop`));
+    expect(await page.text()).toContain(team(`shop-${ours}`));
     for (const host of [
       `id.${site.domain}`,
       `admin.${site.domain}`,
@@ -119,7 +119,7 @@ describe("team addresses", () => {
 
   it("sends a browser on a team that isn't there to the platform's team-not-found page", async () => {
     const html = { headers: { Accept: "text/html" }, redirect: "manual" as const };
-    for (const host of ["999", "999-orders"]) {
+    for (const host of ["999", "orders-999"]) {
       const res = await gateway(`${team(host)}/lists`, html);
       expect(res.status).toBe(302);
       expect(res.headers.get("Location")).toBe(
@@ -127,12 +127,12 @@ describe("team addresses", () => {
       );
     }
     // Its API still answers JSON.
-    expect((await gateway(`${team("999-orders")}/api/requests`, html)).status).toBe(404);
+    expect((await gateway(`${team("orders-999")}/api/requests`, html)).status).toBe(404);
   });
 
   it("sends a browser on any other name on the platform's domain to the not-found page", async () => {
     const html = { headers: { Accept: "text/html" }, redirect: "manual" as const };
-    for (const host of ["nope", "4242-nope", "www2"]) {
+    for (const host of ["nope", "nope-4242", "www2"]) {
       const res = await gateway(`${team(host)}/`, html);
       expect(res.status).toBe(302);
       expect(res.headers.get("Location")).toBe(
@@ -151,13 +151,13 @@ describe("sessions and identity", () => {
     });
 
   it("tells the app who's signed in, for the team's own members", async () => {
-    expect(await api(`${team(`${ours}-orders`)}/api/me`, "ours")).toMatchObject({
+    expect(await api(`${team(`orders-${ours}`)}/api/me`, "ours")).toMatchObject({
       user: "u-ours",
       sessionType: "oauth",
       roles: "admin",
       cookie: "theme=dark; g3_session=ours",
     });
-    expect(await api(`${team("4242-orders")}/api/me`, "kiosk")).toMatchObject({
+    expect(await api(`${team("orders-4242")}/api/me`, "kiosk")).toMatchObject({
       user: "u-kiosk",
       sessionType: "pin",
       roles: "",
@@ -165,25 +165,25 @@ describe("sessions and identity", () => {
   });
 
   it("drops another team's session, so its member is signed out here", async () => {
-    expect(await api(`${team(`${ours}-orders`)}/api/me`, "theirs")).toMatchObject({
+    expect(await api(`${team(`orders-${ours}`)}/api/me`, "theirs")).toMatchObject({
       user: null,
       cookie: "theme=dark",
     });
-    expect(await api(`${team("4242-orders")}/api/me`, "ours")).toMatchObject({
+    expect(await api(`${team("orders-4242")}/api/me`, "ours")).toMatchObject({
       user: null,
       cookie: "theme=dark",
     });
   });
 
   it("leaves an unknown session for the app to reject", async () => {
-    expect(await api(`${team(`${ours}-orders`)}/api/me`, "expired")).toMatchObject({
+    expect(await api(`${team(`orders-${ours}`)}/api/me`, "expired")).toMatchObject({
       user: null,
       cookie: "theme=dark; g3_session=expired",
     });
   });
 
   it("removes identity headers a client sends", async () => {
-    const echoed = await api(`${team(`${ours}-orders`)}/api/me`, undefined, {
+    const echoed = await api(`${team(`orders-${ours}`)}/api/me`, undefined, {
       headers: { "X-User-Id": "u-ours", "X-User-Roles": "admin", "X-Team-Id": "frc4242" },
     });
     expect(echoed).toMatchObject({ user: null, roles: null, team: `frc${ours}` });
@@ -191,21 +191,21 @@ describe("sessions and identity", () => {
 });
 
 describe("requests from other pages", () => {
-  const from = (origin: string, url = `${team("4242-orders")}/api/requests`, method = "POST") =>
+  const from = (origin: string, url = `${team("orders-4242")}/api/requests`, method = "POST") =>
     gateway(url, { method, headers: { Origin: origin } });
 
   it("lets the team's own pages and the site's other pages call its API", async () => {
-    expect((await from(team("4242-shop"))).status).toBe(200);
+    expect((await from(team("shop-4242"))).status).toBe(200);
     expect((await from(team("4242"))).status).toBe(200);
-    expect((await from(team(`${ours}-shop`), `${team(`${ours}-orders`)}/api/x`)).status).toBe(200);
+    expect((await from(team(`shop-${ours}`), `${team(`orders-${ours}`)}/api/x`)).status).toBe(200);
     expect((await from(`https://www.${site.platformDomain}`)).status).toBe(200);
   });
 
   it("refuses another team's pages and other sites, reads included", async () => {
-    expect((await from(team(`${ours}-orders`))).status).toBe(403);
+    expect((await from(team(`orders-${ours}`))).status).toBe(403);
     // G3's old domain is no longer one of ours.
     expect((await from(`https://www.${site.domain}`)).status).toBe(403);
-    expect((await from(team(`${ours}-orders`), undefined, "GET")).status).toBe(403);
+    expect((await from(team(`orders-${ours}`), undefined, "GET")).status).toBe(403);
     expect((await from("https://evil.example")).status).toBe(403);
   });
 
@@ -215,7 +215,7 @@ describe("requests from other pages", () => {
   });
 
   it("says why: another team's page, or a page that isn't ours", async () => {
-    expect(await (await from(team(`${ours}-orders`))).json()).toEqual({
+    expect(await (await from(team(`orders-${ours}`))).json()).toEqual({
       error: "Requests from another team's pages aren't allowed.",
     });
     expect(await (await from(`http://${site.platformDomain}`)).json()).toEqual({
@@ -224,7 +224,7 @@ describe("requests from other pages", () => {
   });
 
   it("doesn't check pages, only /api", async () => {
-    expect((await from("https://evil.example", `${team("4242-orders")}/`, "GET")).status).toBe(200);
+    expect((await from("https://evil.example", `${team("orders-4242")}/`, "GET")).status).toBe(200);
   });
 });
 
@@ -234,8 +234,8 @@ describe("https", () => {
   it("sends http to https, keeping the path and query", () => {
     for (const url of [
       `http://${site.platformDomain}/signup?id=1`,
-      `http://${ours}-orders.${site.platformDomain}/api/requests`,
-      `http://4242-orders.${site.platformDomain}/lists`,
+      `http://orders-${ours}.${site.platformDomain}/api/requests`,
+      `http://orders-4242.${site.platformDomain}/lists`,
     ]) {
       const res = toHttps(new URL(url));
       expect(res?.status).toBe(308);
@@ -247,7 +247,7 @@ describe("https", () => {
 
 describe("calling another app's API", () => {
   it("sends /api/~<app> to that app's /api, for the page's own team", async () => {
-    expect(await routed(`${team(`${ours}-id`)}/api/~attendance/leaderboard`)).toMatchObject({
+    expect(await routed(`${team(`id-${ours}`)}/api/~attendance/leaderboard`)).toMatchObject({
       app: "ATTENDANCE",
       path: "/api/leaderboard",
       team: `frc${ours}`,
@@ -267,7 +267,7 @@ describe("calling another app's API", () => {
 // Team 4242 has switched on only Orders (vitest.config.mts); sign-in and its home are always on.
 describe("apps a team hasn't switched on", () => {
   it("answers their pages with a page saying so, linking the team's admin pages", async () => {
-    const res = await gateway(`${team("4242-shop")}/parts`, { headers: { Accept: "text/html" } });
+    const res = await gateway(`${team("shop-4242")}/parts`, { headers: { Accept: "text/html" } });
     expect(res.status).toBe(404);
     const page = await res.text();
     expect(page).toContain("Shop isn't switched on for this team.");
@@ -276,8 +276,8 @@ describe("apps a team hasn't switched on", () => {
 
   it("answers their API, and calls to it from the team's other pages, with JSON", async () => {
     for (const url of [
-      `${team("4242-shop")}/api/parts`,
-      `${team("4242-orders")}/api/~shop/parts`,
+      `${team("shop-4242")}/api/parts`,
+      `${team("orders-4242")}/api/~shop/parts`,
     ]) {
       const res = await gateway(url);
       expect(res.status).toBe(404);
@@ -286,8 +286,8 @@ describe("apps a team hasn't switched on", () => {
   });
 
   it("still serves the apps it has on, sign-in, its home and the platform's API", async () => {
-    expect((await routed(`${team("4242-orders")}/`)).app).toBe("ORDERS");
-    expect((await routed(`${team("4242-id")}/`)).app).toBe("G3ID");
+    expect((await routed(`${team("orders-4242")}/`)).app).toBe("ORDERS");
+    expect((await routed(`${team("id-4242")}/`)).app).toBe("G3ID");
     expect((await routed(`${team("4242")}/admin`)).app).toBe("PORTAL");
     expect(await routed(`${team("4242")}/api/~platform/team/apps`)).toMatchObject({
       app: "PLATFORM",
@@ -351,13 +351,13 @@ describe("the platform", () => {
   });
 
   it("only uses team-number addresses on the platform's domain", async () => {
-    const res = await gateway(`https://4242-orders.${site.domain}/`);
+    const res = await gateway(`https://orders-4242.${site.domain}/`);
     expect(await res.json()).toMatchObject({ app: "origin" });
   });
 
   it("never answers workers' internal routes", async () => {
     for (const url of [
-      `${team(`${ours}-id`)}/api/internal/teams`,
+      `${team(`id-${ours}`)}/api/internal/teams`,
       `${team("4242")}/api/~id/internal/teams`,
       `https://${site.platformDomain}/api/internal/x`,
     ]) {
@@ -378,11 +378,11 @@ describe("local dev (gearbox.localhost on the gateway's dev port)", () => {
       port: "5185",
       path: "/signup",
     });
-    expect(await body(await dev(`${ours}-id.gearbox.localhost`, "/login"))).toMatchObject({
+    expect(await body(await dev(`id-${ours}.gearbox.localhost`, "/login"))).toMatchObject({
       port: "5173",
       path: "/login",
     });
-    expect(await body(await dev("4242-orders.gearbox.localhost", "/lists"))).toMatchObject({
+    expect(await body(await dev("orders-4242.gearbox.localhost", "/lists"))).toMatchObject({
       port: "5184",
     });
     // Plain localhost is the platform too.
@@ -390,12 +390,12 @@ describe("local dev (gearbox.localhost on the gateway's dev port)", () => {
   });
 
   it("sends /api to the app's worker, for the team the address names", async () => {
-    expect(await body(await dev("4242-orders.gearbox.localhost", "/api/requests"))).toMatchObject({
+    expect(await body(await dev("orders-4242.gearbox.localhost", "/api/requests"))).toMatchObject({
       app: "ORDERS",
       path: "/api/requests",
       team: "frc4242",
     });
-    expect(await body(await dev(`${ours}-shop.gearbox.localhost`, "/api/parts"))).toMatchObject({
+    expect(await body(await dev(`shop-${ours}.gearbox.localhost`, "/api/parts"))).toMatchObject({
       app: "SHOP",
       team: `frc${ours}`,
     });
@@ -403,35 +403,35 @@ describe("local dev (gearbox.localhost on the gateway's dev port)", () => {
   });
 
   it("stays on http and checks Origins as the addresses they stand for", async () => {
-    expect((await dev("4242-orders.gearbox.localhost")).status).not.toBe(308);
+    expect((await dev("orders-4242.gearbox.localhost")).status).not.toBe(308);
     const from = (origin: string) =>
-      dev("4242-orders.gearbox.localhost", "/api/requests", {
+      dev("orders-4242.gearbox.localhost", "/api/requests", {
         method: "POST",
         headers: { Origin: origin },
       });
-    expect((await from("http://4242-shop.gearbox.localhost:8796")).status).toBe(200);
+    expect((await from("http://shop-4242.gearbox.localhost:8796")).status).toBe(200);
     expect((await from("http://localhost:5184")).status).toBe(200);
-    expect((await from(`http://${ours}-orders.gearbox.localhost:8796`)).status).toBe(403);
+    expect((await from(`http://orders-${ours}.gearbox.localhost:8796`)).status).toBe(403);
   });
 });
 
 describe("FTC teams", () => {
   const html = { headers: { Accept: "text/html" }, redirect: "manual" as const };
 
-  it("sends ftc<number>-<app> and ftc<number> to the app for that FTC team", async () => {
-    expect(await routed(`${team("ftc4242-orders")}/api/requests`)).toMatchObject({
+  it("sends <app>-ftc<number> and ftc<number> to the app for that FTC team", async () => {
+    expect(await routed(`${team("orders-ftc4242")}/api/requests`)).toMatchObject({
       app: "ORDERS",
       team: "ftc4242",
     });
     expect(await routed(`${team("ftc4242")}/`)).toMatchObject({ app: "PORTAL", team: "ftc4242" });
     // FRC team 4242 is another team, with only Orders on.
-    expect((await routed(`${team("4242-orders")}/api/requests`)).team).toBe("frc4242");
-    expect((await gateway(`${team("ftc4242-shop")}/api/x`)).status).toBe(200);
-    expect((await gateway(`${team("4242-shop")}/api/x`)).status).toBe(404);
+    expect((await routed(`${team("orders-4242")}/api/requests`)).team).toBe("frc4242");
+    expect((await gateway(`${team("shop-ftc4242")}/api/x`)).status).toBe(200);
+    expect((await gateway(`${team("shop-4242")}/api/x`)).status).toBe(404);
   });
 
   it("sends a browser on an FTC team that isn't there to team-not-found, naming it", async () => {
-    const res = await gateway(`${team("ftc777-orders")}/`, html);
+    const res = await gateway(`${team("orders-ftc777")}/`, html);
     expect(res.headers.get("Location")).toBe(
       `https://${site.platformDomain}/team-not-found?team=ftc777`,
     );
@@ -439,7 +439,7 @@ describe("FTC teams", () => {
 
   it("sends a moved team's old pages to the same page at its new address", async () => {
     for (const [from, to] of [
-      ["5555-orders", "ftc5555-orders"],
+      ["orders-5555", "orders-ftc5555"],
       ["5555", "ftc5555"],
     ]) {
       const res = await gateway(`${team(from)}/lists/4?x=1`, html);
@@ -450,18 +450,82 @@ describe("FTC teams", () => {
 
   it("passes a moved team's old API calls on to the team, for devices and webhooks", async () => {
     expect(
-      await routed(`${team("5555-shop")}/api/onshape/events`, { method: "POST" }),
+      await routed(`${team("shop-5555")}/api/onshape/events`, { method: "POST" }),
     ).toMatchObject({ app: "SHOP", team: "ftc5555" });
   });
 
   it("closes a team's addresses while it's moving, except the platform's API", async () => {
-    const page = await gateway(`${team("6666-orders")}/`, html);
+    const page = await gateway(`${team("orders-6666")}/`, html);
     expect(page.status).toBe(503);
     expect(await page.text()).toContain("moving to its new address");
-    expect((await gateway(`${team("6666-orders")}/api/requests`)).status).toBe(503);
+    expect((await gateway(`${team("orders-6666")}/api/requests`)).status).toBe(503);
     expect(await routed(`${team("6666")}/api/~platform/team/program`)).toMatchObject({
       app: "PLATFORM",
       team: "frc6666",
     });
+  });
+});
+
+describe("the old team-first addresses", () => {
+  it("redirects every API call to the same one at the app-first address, keeping its method", async () => {
+    for (const [from, to, init] of [
+      ["4242-orders", "orders-4242", { headers: { Accept: "text/html" } }],
+      ["4242-skill-tree", "skill-tree-4242", {}],
+      ["ftc4242-orders", "orders-ftc4242", {}],
+      ["4242-shop", "shop-4242", { method: "POST", body: "{}" }],
+    ] as const) {
+      const res = await gateway(`${team(from)}/api/lists/4?x=1`, { ...init, redirect: "manual" });
+      expect(res.status).toBe(308);
+      expect(res.headers.get("Location")).toBe(`${team(to)}/api/lists/4?x=1`);
+    }
+  });
+
+  it("shows a page first, saying the address changed, with Continue to the same page there", async () => {
+    const res = await gateway(`${team("4242-orders")}/lists/4?x=1&y=<b>`, {
+      headers: { Accept: "text/html" },
+      redirect: "manual",
+    });
+    expect(res.status).toBe(200);
+    expect(res.headers.get("Content-Type")).toContain("text/html");
+    const page = await res.text();
+    expect(page).toContain("This address has changed");
+    expect(page).toContain(`href="${team("orders-4242")}/lists/4?x=1&amp;y=%3Cb%3E"`);
+    expect(page).toContain(">Continue<");
+    expect(page).not.toContain("<b>");
+  });
+
+  it("does the same on the dev gateway, staying there", async () => {
+    const res = await gateway("http://4242-orders.gearbox.localhost:8796/api/lists", {
+      redirect: "manual",
+    });
+    expect(res.status).toBe(308);
+    expect(res.headers.get("Location")).toBe("http://orders-4242.gearbox.localhost:8796/api/lists");
+    const page = await gateway("http://4242-orders.gearbox.localhost:8796/lists", {
+      headers: { Accept: "text/html" },
+    });
+    expect(await page.text()).toContain('href="http://orders-4242.gearbox.localhost:8796/lists"');
+  });
+
+  it("still forwards a WebSocket upgrade (an edge box's link), which can't follow a redirect", async () => {
+    // The test's stand-in for Edge can't accept an upgrade, so only check it wasn't redirected.
+    const res = await gateway(`${team(`${ours}-edge`)}/api/agent/connect`, {
+      headers: { Upgrade: "websocket" },
+      redirect: "manual",
+    });
+    expect(res.status).not.toBe(308);
+    expect(res.headers.get("Location")).toBeNull();
+  });
+});
+
+describe("a team's own apps (docs/roadmap/connections.md)", () => {
+  it("isn't served yet: <slug>-external-<number> is no app", async () => {
+    const res = await gateway(`${team(`stats-external-${ours}`)}/`, {
+      headers: { Accept: "text/html" },
+      redirect: "manual",
+    });
+    expect(res.status).toBe(302);
+    expect(res.headers.get("Location")).toContain("/not-found?host=");
+    // Even when the slug is a built-in app's name.
+    expect((await gateway(`${team(`orders-external-${ours}`)}/api/x`)).status).toBe(404);
   });
 });

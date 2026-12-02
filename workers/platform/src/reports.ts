@@ -2,10 +2,9 @@
 import { requireAdmin, requireAuth, sendMemberDM } from "@g3/auth";
 import {
   type AppName,
-  DEV_DOMAIN,
   TEAM_HOST_APPS,
   isDemoTeam,
-  platformLabel,
+  teamAddressOf,
   teamAppUrlVia,
 } from "@g3/site-config";
 import { and, asc, count, desc, eq, gt, isNotNull, isNull, max, notInArray, or } from "drizzle-orm";
@@ -72,16 +71,12 @@ const APP_LABELS: Partial<Record<AppName, string>> = {
 
 const KIND_LABELS: Record<ReportKind, string> = { problem: "bug", idea: "idea" };
 
-/** The app a page's address belongs to: "1648-orders.frcgearbox.com" → orders, "1648.…" → portal. */
+/** The app a page's address belongs to: "orders-1648.frcgearbox.com" → orders, "1648.…" → portal. */
 export function appOfPage(page: URL): AppName | null {
-  const host = page.hostname;
-  const label = host.endsWith(`.${DEV_DOMAIN}`)
-    ? host.slice(0, -DEV_DOMAIN.length - 1)
-    : platformLabel(host);
-  const match = label?.match(/^[1-9]\d*(?:-(.+))?$/);
-  if (!match) return null;
-  if (!match[1]) return "portal";
-  const found = Object.entries(TEAM_HOST_APPS).find(([, name]) => name === match[1]);
+  const address = teamAddressOf(page.hostname);
+  if (!address || address.external) return null;
+  if (address.app === null) return "portal";
+  const found = Object.entries(TEAM_HOST_APPS).find(([, name]) => name === address.app);
   return found ? (found[0] as AppName) : null;
 }
 

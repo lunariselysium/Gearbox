@@ -1,7 +1,13 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { type HelpPages, helpSlugFor } from "./help.ts";
 import { site } from "./site.ts";
-import { teamHostLabel, teamNumberOf, teamOfHostLabel, teamProgramOf } from "./team-id.ts";
+import {
+  type TeamAddressLabel,
+  parseTeamAddressLabel,
+  teamAddressLabel,
+  teamNumberOf,
+  teamProgramOf,
+} from "./team-id.ts";
 
 // Everything apps and workers need from site.ts, already put together.
 
@@ -46,8 +52,11 @@ export {
   PROGRAMS,
   type Program,
   isProgram,
+  parseTeamAddressLabel,
   parseTeamId,
   programNames,
+  type TeamAddressLabel,
+  teamAddressLabel,
   teamHostLabel,
   teamIdFor,
   teamLabel,
@@ -77,8 +86,8 @@ export const hostDomain: string = isStaging ? site.staging.domain : site.platfor
 const hostSuffix: string = isStaging ? site.staging.suffix : "";
 
 /**
- * A platform address by its label: "1648-orders" → 1648-orders.frcgearbox.com (on staging
- * 1648-orders-dev.g3robotics.com); "" → the platform itself (frcgearbox.com, dev.g3robotics.com).
+ * A platform address by its label: "orders-1648" → orders-1648.frcgearbox.com (on staging
+ * orders-1648-dev.g3robotics.com); "" → the platform itself (frcgearbox.com, dev.g3robotics.com).
  */
 export function platformHost(label: string): string {
   if (!hostSuffix) return label ? `${label}.${hostDomain}` : hostDomain;
@@ -98,7 +107,7 @@ export function platformLabel(hostname: string): string | null {
 /**
  * Local dev: the dev gateway (http://localhost:8796, roadmap 2.9), set for pages by the
  * siteConfig() Vite plugin in dev. Every address below then goes through it
- * (http://1648-orders.gearbox.localhost:8796), so links stay on your machine. Undefined in production
+ * (http://orders-1648.gearbox.localhost:8796), so links stay on your machine. Undefined in production
  * builds and in workers, which get it as LOCAL_GATEWAY_URL and pass it to teamAppUrlVia.
  */
 export const localGateway: string | undefined =
@@ -124,7 +133,7 @@ export function platformUrlVia(gateway: string | undefined): string {
 
 /**
  * The team the current page is for, from its address (roadmap 2.10): the site team's own addresses
- * and plain localhost are the site team, <number>-<app>.<platform domain> (or, in dev,
+ * and plain localhost are the site team, <app>-<number>.<platform domain> (or, in dev,
  * .gearbox.localhost) is team <number>. Outside a browser (workers, builds), the site team.
  */
 const pageHost = (globalThis as { location?: { hostname: string } }).location?.hostname;
@@ -170,8 +179,10 @@ export function apiPath(app: AppName | "platform"): string {
 }
 
 // Teams. Every team has its addresses on the platform's domain, by its host label (./team-id.ts:
-// its number for an FRC team, "ftc<number>" for an FTC team): <label>-<app>.<platform domain> for
-// an app and <label>.<platform domain> for its home (Portal). The gateway answers them all.
+// its number for an FRC team, "ftc<number>" for an FTC team): <app>-<label>.<platform domain> for
+// an app, <label>.<platform domain> for its home (Portal), and <slug>-external-<label> for a team's
+// own app on its own server (docs/roadmap/connections.md). The gateway answers them all, and
+// redirects the old team-first form (<label>-<app>) to the current one (currentTeamHost).
 
 /** Each app's name in team addresses. Portal is the team's home, at <number>.<domain>. */
 export const TEAM_HOST_APPS = {
@@ -194,28 +205,53 @@ export function teamAppUrl(teamId: string, app: AppName): string {
 }
 
 /**
- * A team's address for an app on the platform's domain (https://1648-orders.frcgearbox.com,
- * https://ftc12345-orders.frcgearbox.com), or, given the local dev gateway (`LOCAL_GATEWAY_URL` in
- * a worker), the same address through it: http://1648-orders.gearbox.localhost:8796.
+ * A team's address for an app on the platform's domain (https://orders-1648.frcgearbox.com,
+ * https://orders-ftc12345.frcgearbox.com), or, given the local dev gateway (`LOCAL_GATEWAY_URL` in
+ * a worker), the same address through it: http://orders-1648.gearbox.localhost:8796.
  */
 export function teamAppUrlVia(gateway: string | undefined, teamId: string, app: AppName): string {
-  const label = teamHostLabel(teamId);
-  const host = app === "portal" ? label : `${label}-${TEAM_HOST_APPS[app]}`;
+  const host = teamAddressLabel(teamId, app === "portal" ? null : TEAM_HOST_APPS[app]);
   if (gateway) return onGateway(gateway, host);
   return `https://${platformHost(host)}`;
+}
+
+/**
+ * What a team address names (its team, app, and whether it's a team's own app or the old form), on
+ * the platform's domain or the dev gateway's (gearbox.localhost); null for any other hostname.
+ */
+export function teamAddressOf(hostname: string): TeamAddressLabel | null {
+  const label = hostname.endsWith(`.${DEV_DOMAIN}`)
+    ? hostname.slice(0, -DEV_DOMAIN.length - 1)
+    : platformLabel(hostname);
+  return label ? parseTeamAddressLabel(label) : null;
 }
 
 /** The team a hostname belongs to (its id, "frc1648" or "ftc12345"), or null for any other hostname. */
 export function teamOfHost(hostname: string): string | null {
   // Plain localhost (each app on its own dev port) is the site's team.
   if (hostname === "localhost") return teamKey;
-  // A team address on the platform's domain, or the dev gateway's (gearbox.localhost) for it.
-  const label = hostname.endsWith(`.${DEV_DOMAIN}`)
-    ? hostname.slice(0, -DEV_DOMAIN.length - 1)
-    : platformLabel(hostname);
-  if (!label) return null;
-  const team = label.match(/^((?:ftc)?[1-9]\d*)(?:-|$)/)?.[1];
-  return team ? teamOfHostLabel(team) : null;
+  return teamAddressOf(hostname)?.team ?? null;
+}
+
+/**
+ * A team address in the old, team-first form (1648-orders.frcgearbox.com, staging's
+ * 1648-orders-dev.g3robotics.com, the dev gateway's 1648-orders.gearbox.localhost) in the current
+ * one (orders-1648.…), or null for any other hostname. On production's, staging's and the dev
+ * gateway's domains whatever this build is, so a device set up with an old address (an edge box's
+ * EDGE_WORKER_URL) can rewrite it.
+ */
+export function currentTeamHost(hostname: string): string | null {
+  const dot = hostname.indexOf(".");
+  if (dot < 1) return null;
+  const first = hostname.slice(0, dot);
+  const domain = hostname.slice(dot + 1);
+  if (![site.platformDomain, site.staging.domain, DEV_DOMAIN].includes(domain)) return null;
+  const { suffix } = site.staging;
+  const staged = domain === site.staging.domain && first.endsWith(suffix);
+  const bare = staged ? first.slice(0, -suffix.length) : first;
+  const found = parseTeamAddressLabel(bare);
+  if (!found?.legacy) return null;
+  return `${teamAddressLabel(found.team, found.app)}${staged ? suffix : ""}.${domain}`;
 }
 
 /** The platform's public site and team sign-up. */

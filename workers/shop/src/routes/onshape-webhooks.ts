@@ -12,7 +12,7 @@ import { clearWebhookProblem, noteWebhookProblem } from "../lib/onshape-webhook-
 import type { AppEnv } from "../types";
 
 // Onshape's webhook events. Each team's webhook calls back on its own address
-// (<number>-shop.<platform>/api/onshape/events), so the gateway's team is the event's team; it's
+// (shop-<number>.<platform>/api/onshape/events), so the gateway's team is the event's team; it's
 // believed only when the event is signed with that team's webhook keys. Onshape doesn't sign in, so
 // this answers 200 whatever happens (it retries anything else). Why an event was dropped is kept for
 // the banner (lib/onshape-webhook-health.ts).

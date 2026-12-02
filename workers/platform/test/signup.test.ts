@@ -80,7 +80,7 @@ describe("signing a team up", () => {
     };
     expect(done.status).toBe("done");
     const signIn = new URL(done.signInUrl);
-    expect(signIn.origin).toBe(`https://${number}-id.${site.platformDomain}`);
+    expect(signIn.origin).toBe(`https://id-${number}.${site.platformDomain}`);
     expect(signIn.pathname).toBe("/api/auth/slack/complete");
     // The founder's first stop is the Notifications page, with its welcome.
     expect(signIn.searchParams.get("redirect")).toBe(
@@ -163,7 +163,7 @@ describe("signing a team up with Discord", () => {
     const guild = snowflake("5");
     const back = await connectDiscord(signupId, snowflake("5"), guild);
     const to = new URL(back.headers.get("Location") as string);
-    expect(to.origin).toBe(`https://${number}-id.${site.platformDomain}`);
+    expect(to.origin).toBe(`https://id-${number}.${site.platformDomain}`);
     expect(to.pathname).toBe("/api/auth/handoff");
     expect(to.searchParams.get("token")).toBe("handoff-token");
     expect(to.searchParams.get("redirect")).toBe(

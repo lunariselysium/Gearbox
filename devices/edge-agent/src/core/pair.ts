@@ -8,6 +8,7 @@ import {
   renameSync,
   writeSync,
 } from "node:fs";
+import { workerUrlOf } from "./config";
 
 // `g3-edge-agent pair <api-url> <code>`: trades a pairing code (made on the Edge app's Boxes page)
 // for this box's key, on the team's own address, and writes the key and address into agent.env.
@@ -65,7 +66,7 @@ export async function pair(args: string[]): Promise<number> {
     return 2;
   }
   const { url, code, envPath } = parsed;
-  const workerUrl = url.replace(/\/$/, "");
+  const workerUrl = workerUrlOf(url);
   let res: Response;
   try {
     res = await fetch(`${workerUrl}/agent/pair`, {

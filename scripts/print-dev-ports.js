@@ -71,10 +71,10 @@ function printServerInfo(config) {
     console.log("\n🌐 Through the gateway:");
     console.log(`  • ${"Platform (sign-up)".padEnd(30)} ${at("")}`);
     console.log(
-      `  • ${`Team ${site.team.number} sign-in`.padEnd(30)} ${at(`${site.team.number}-id.`)}`,
+      `  • ${`Team ${site.team.number} sign-in`.padEnd(30)} ${at(`id-${site.team.number}.`)}`,
     );
     console.log(`  • ${`Team ${site.team.number} home`.padEnd(30)} ${at(`${site.team.number}.`)}`);
-    console.log(`  • ${"Any team's app".padEnd(30)} ${at("<number>-<app>.")}`);
+    console.log(`  • ${"Any team's app".padEnd(30)} ${at("<app>-<number>.")}`);
   }
 
   console.log(`\n${"=".repeat(60)}`);

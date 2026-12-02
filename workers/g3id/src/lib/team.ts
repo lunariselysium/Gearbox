@@ -6,7 +6,7 @@ import type { Db } from "../db";
 import { coreUsers } from "../db/schema";
 import type { AppEnv } from "../types";
 
-// Which team a request is for. Each team signs in on its own G3ID address, <number>-id.<domain>;
+// Which team a request is for. Each team signs in on its own G3ID address, id-<number>.<domain>;
 // the gateway reads the team from the hostname and passes it as X-Team-Id (removing any a client
 // sent). Without it (local dev, tests, G3's own addresses) it's the team in site.ts.
 
