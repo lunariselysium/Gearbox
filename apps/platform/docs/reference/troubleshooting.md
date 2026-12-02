@@ -24,7 +24,7 @@ An admin has to switch the app on, on [Apps](/portal/apps). The page someone see
 ## A button or page is missing
 
 - Most "missing" things need a role: see [who can do what](/start/roles).
-- Some features need another app: Inventory's Request buttons need Orders, Shop's Print buttons need Edge. They're hidden while that app is off. Orders fills in parts from Amazon, McMaster-Carr and DigiKey links only with an Edge box.
+- Some features need another app: Inventory's Request buttons need Orders, Shop's Print buttons need edge boxes (switched on in [Integrations](/portal/integrations)). They're hidden while that's off. Orders fills in parts from Amazon, McMaster-Carr and DigiKey links only with an Edge box.
 
 ## Messages aren't arriving in Slack or Discord
 

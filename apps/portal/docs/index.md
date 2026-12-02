@@ -12,12 +12,14 @@ Admins also get the team's admin pages, under **Admin** in the bar. Only what's 
 
 | Page | What it's for |
 | --- | --- |
+| Admin | Every admin page in one place, grouped by what it's for |
 | Manage Apps | Switch apps on and off, download an app's data |
 | Members | Approve new members, give roles, remove people |
 | Appearance | Colors, avatar, names, links and the order of the tiles |
 | Sign-in | Which sign-in methods your team allows |
 | Kiosk Devices | Shared shop computers where people sign in to Shop with a PIN (Shop only, for now) |
-| Integrations | Connect Slack or Discord, and see what else is connected |
+| Integrations | Connect Slack or Discord, switch on edge boxes, and see what else is connected |
+| Boxes | Add and update your team's edge boxes, and choose what each runs (once edge boxes are on) |
 | Storage | Check usage, review older files, download copies before cleanup |
 | Notifications | Who sees Gearbox's announcements, and where they're sent |
 | Operator Access | When Gearbox's operators opened your team's details or member list, or changed your team, and why |
@@ -25,7 +27,7 @@ Admins also get the team's admin pages, under **Admin** in the bar. Only what's 
 
 Every member also has an Account page: open it from **Account** or "Hello, name" in the bar, and get back to the tiles with **Apps**. It's the next page here, since it's the one everyone uses; the admin pages follow, one page each, in the order a new team needs them.
 
-Open your team's admin pages: [Manage Apps](team:portal/admin/apps).
+Open your team's admin pages: [Admin](team:portal/admin).
 
 ## FRC or FTC
 

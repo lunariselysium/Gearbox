@@ -6,7 +6,7 @@ pages: /admin
 access: admin
 ---
 
-Do these as an admin, once the box is added in Edge.
+Do these as an admin, once the box is added on your home's **Boxes** page.
 
 ## Checklist
 

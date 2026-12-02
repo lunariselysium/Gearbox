@@ -21,7 +21,7 @@ The docs read in order, from the basics to the more advanced, and each page buil
 
 1. **Getting started** (this section): try the demo, sign up your team, learn who can do what, and put Gearbox on your phone.
 2. **Portal**: your own account first, then the team's admin pages.
-3. **The apps**, simplest first: Attendance, Skill Tree, Schedule, Pit, Scouting, Inventory, Orders, Shop, and last Edge, which needs a box in your shop. Each app starts with what it does and how to set it up, then how members use it and what mentors do.
+3. **The apps**, simplest first: Attendance, Skill Tree, Schedule, Pit, Scouting, Inventory, Orders, Shop, and last Network, which needs an edge box in your shop. Each app starts with what it does and how to set it up, then how members use it and what mentors do.
 4. **Reference**: the whole setup as one checklist, and troubleshooting.
 
 You only need the apps your team uses: skip the rest.
