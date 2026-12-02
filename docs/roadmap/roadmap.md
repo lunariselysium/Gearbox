@@ -495,6 +495,8 @@ After Phase 6 a team can build its own variant of an app, submit it, and see it 
 
 **Done when:** one variant from outside your team has gone from fork to published without anyone touching Cloudflare by hand.
 
+**External apps** are the other way in: a team's own app on its own server, never merged here, reached through the gateway at `<slug>-external-<number>` and signed in with ID. Plan: [connections.md](connections.md) (planned, not started).
+
 ## Edge: boxes and the services apps run on them
 
 **The plan is in `docs/roadmap/edge.md`.** In short (decided 30 November 2026): a box starts blank and runs only the Edge agent, a supervisor, and a team pairs as many boxes as it likes. The Edge app is admin-only box management. Services belong to apps: each app lists them in its manifest, and admins choose on the app's Admin page which boxes run them; the box downloads each as its own bundle and runs it as its own process. App workers call a service, never a box, and the edge Worker merges or routes the call across boxes. Edge's network pages, the shop drive and door sounds move to a new Network app.
