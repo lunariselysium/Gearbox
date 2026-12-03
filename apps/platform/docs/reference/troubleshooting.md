@@ -17,6 +17,16 @@ order: 2
 - **Their Google or GitHub account has no verified email.** They add one in that account's settings, then try again.
 - **Their email already has an account.** They sign in the way they did before and add Google or GitHub on their Account page.
 
+## "This address has changed"
+
+Each app used to have an address of its own (`1648-orders.frcgearbox.com`). Now every app is on your team's address, after it: `1648.frcgearbox.com/orders`. An old link or bookmark shows **This address has changed**: choose **Continue** to go to the same page, and update the bookmark.
+
+- **Kiosks:** open each kiosk's old address once and choose **Continue**, so it stays set up. A kiosk that skips this is set up again on [Kiosk Devices](/portal/kiosks).
+- **Installed apps** (on a phone's home screen, or Pit and Shop on a computer): remove them and install them again from the new address ([installing an app](/start/install)).
+- **Shop's releases stop arriving from Onshape:** an admin saves the settings under **Connect Onshape** on Shop's Admin page once ([Shop setup](/shop/setup#connect-onshape)).
+- **An Amazon cart from Share-A-Cart doesn't reach Orders:** reconnect Share-A-Cart on Orders' Admin page ([Orders setup](/orders/setup#share-a-cart)).
+- **Edge boxes:** update each box on [Boxes](/portal/boxes).
+
 ## "This app isn't switched on"
 
 An admin has to switch the app on, on [Apps](/portal/apps). The page someone sees links there.

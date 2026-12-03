@@ -12,7 +12,7 @@ access: admin
 
 1. On [Kiosk Devices](team:portal/admin/kiosks), choose **Add a kiosk**, and give the device a name ("Shop laptop").
 2. You get a 6-digit activation code, good for 30 minutes.
-3. On the device, open the address the page shows (your team's ID, at `/kiosk/activate`) and enter the code.
+3. On the device, open the address the page shows (`<number>.frcgearbox.com/id/kiosk/activate`) and enter the code.
 4. The device now shows a PIN pad.
 
 To stop a device being a kiosk, choose **Revoke** beside it.
