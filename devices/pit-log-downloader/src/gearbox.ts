@@ -17,7 +17,7 @@ import {
   teamLabel,
   teamUiDefaults,
 } from "@g3/site-config";
-import { config, pitUrlFor } from "./config.ts";
+import { config, parsePitUrl, pitUrlFor } from "./config.ts";
 import type { GearboxStatus } from "./status.ts";
 
 export type Pairing = {
@@ -55,6 +55,8 @@ function load(): Pairing | null {
   try {
     const saved = JSON.parse(fs.readFileSync(kPairingFile, "utf8")) as Pairing;
     if (!saved.key || !saved.teamNumber || !saved.pitUrl) return null;
+    // Paired before Pit moved to its path on the team's address (1648-pit.… → 1648.…/pit).
+    saved.pitUrl = parsePitUrl(saved.pitUrl) ?? saved.pitUrl;
     // Paired with another Pit than the one it's now set to use (PIT_URL, --dev): pair again.
     if (!saved.chosenUrl && saved.pitUrl !== pitUrlFor(pairedTeamId(saved))) return null;
     return saved;

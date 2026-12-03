@@ -23,7 +23,7 @@ describe("CORS", () => {
   it("allows the platform's domain", async () => {
     for (const origin of [
       `https://${site.platformDomain}`,
-      `https://${site.team.number}-shop.${site.platformDomain}`,
+      `https://shop-${site.team.number}.${site.platformDomain}`,
     ]) {
       expect(await allowOrigin(origin)).toBe(origin);
     }
@@ -32,7 +32,7 @@ describe("CORS", () => {
   it("allows localhost only on a development machine", async () => {
     expect(await allowOrigin("http://localhost:5174")).toBeNull();
     expect(await allowOrigin("http://127.0.0.1:5174")).toBeNull();
-    for (const host of ["localhost:8787", "127.0.0.1:8787", "1648-id.gearbox.localhost:8796"]) {
+    for (const host of ["localhost:8787", "127.0.0.1:8787", "1648.gearbox.localhost:8796"]) {
       expect(await allowOriginLocally(host, "http://localhost:5174")).toBe("http://localhost:5174");
     }
   });
@@ -41,7 +41,7 @@ describe("CORS", () => {
     for (const origin of [
       "https://evil.pages.dev",
       `https://evil${site.platformDomain}`,
-      `http://1648-shop.${site.platformDomain}`,
+      `http://1648.${site.platformDomain}`,
       // G3's old domain, retired.
       `https://shop.${site.domain}`,
       "https://example.com",

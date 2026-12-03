@@ -34,7 +34,7 @@ pnpm db:migrate:local   # local databases
 pnpm dev                # every app and worker, plus the gateway
 ```
 
-`pnpm dev` prints every address. Through the gateway, the platform is at `http://gearbox.localhost:8796` and a team's apps at `http://<number>-<app>.gearbox.localhost:8796`, for example `http://1648-id.gearbox.localhost:8796` to sign in.
+`pnpm dev` prints every address. Through the gateway, the platform is at `http://gearbox.localhost:8796` and a team's apps at `http://<number>.gearbox.localhost:8796/<app>`, for example `http://1648.gearbox.localhost:8796/id` to sign in.
 
 ```bash
 pnpm lint               # Biome

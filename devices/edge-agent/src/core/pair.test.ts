@@ -25,7 +25,7 @@ describe("setEnvValues", () => {
 });
 
 describe("parsePairArgs", () => {
-  const url = "http://1648-edge.gearbox.localhost:8796/api";
+  const url = "http://1648.gearbox.localhost:8796/edge/api";
   it("takes the address and the code, with agent.env by default", () => {
     expect(parsePairArgs([url, "D37J-SUMT"])).toEqual({
       url,

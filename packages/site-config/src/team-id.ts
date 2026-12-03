@@ -2,8 +2,9 @@
 
 // A team's id is its program and its number, as FIRST's sites write them: "frc1648", "ftc12345".
 // FRC and FTC number their teams separately, so FRC 254 and FTC 254 are two teams. Every app keys
-// a team's data by this id. On the platform's domain an FRC team's addresses are its number
-// (1648-orders.<platform>) and an FTC team's start with "ftc" (ftc12345-orders.<platform>).
+// a team's data by this id. On the platform's domain a team's address is its number for an FRC
+// team (1648.<platform>) and "ftc" and its number for an FTC team (ftc12345.<platform>); its apps
+// are paths there (1648.<platform>/orders).
 
 /** The FIRST programs a team can be in. */
 export const PROGRAMS = ["frc", "ftc"] as const;
@@ -38,8 +39,8 @@ export function teamProgramOf(teamId: string): Program {
 }
 
 /**
- * The team's part of its addresses: its number for an FRC team ("1648", as in 1648-orders), "ftc"
- * and its number for an FTC team ("ftc12345").
+ * The team's host label: its number for an FRC team ("1648", as in 1648.<platform>), "ftc" and its
+ * number for an FTC team ("ftc12345").
  */
 export function teamHostLabel(teamId: string): string {
   const team = parseTeamId(teamId);
@@ -51,6 +52,39 @@ export function teamHostLabel(teamId: string): string {
 export function teamOfHostLabel(label: string): string | null {
   const match = label.match(/^(ftc)?([1-9]\d*)$/);
   return match ? teamIdFor(match[1] ? "ftc" : "frc", Number(match[2])) : null;
+}
+
+const TEAM_LABEL = "(?:ftc)?[1-9]\\d*";
+const SLUG = "[a-z][a-z0-9-]*";
+const EXTERNAL_LABEL = new RegExp(`^(${SLUG}?)-external-(${TEAM_LABEL})$`);
+const LEGACY_LABEL = new RegExp(`^(${TEAM_LABEL})-(${SLUG})$`);
+
+/**
+ * A team's own app on its own server (docs/roadmap/connections.md): its host label,
+ * <slug>-external-<team> ("stats-external-1648"). Kept apart from the team's own address
+ * (1648.<platform>), so the app's pages are never on the same origin as Gearbox's.
+ */
+export function externalAppLabel(teamId: string, slug: string): string {
+  return `${slug}-external-${teamHostLabel(teamId)}`;
+}
+
+/** The team and slug an external app's host label names (see externalAppLabel), or null. */
+export function parseExternalAppLabel(label: string): { team: string; slug: string } | null {
+  const match = label.match(EXTERNAL_LABEL);
+  const team = match ? teamOfHostLabel(match[2]) : null;
+  return match && team ? { team, slug: match[1] } : null;
+}
+
+/**
+ * The team and app an old, team-first host label names ("1648-orders" → frc1648, "orders";
+ * "ftc12345-skill-tree"), or null. Every app used to have its own host this way; now they're paths
+ * on the team's (1648.<platform>/orders), and the gateway sends the old ones there.
+ */
+export function parseLegacyTeamLabel(label: string): { team: string; slug: string } | null {
+  if (EXTERNAL_LABEL.test(label)) return null;
+  const match = label.match(LEGACY_LABEL);
+  const team = match ? teamOfHostLabel(match[1]) : null;
+  return match && team ? { team, slug: match[2] } : null;
 }
 
 /** How pages name a team by its number: "Team 1648", "FTC Team 12345". */

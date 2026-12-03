@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { env } from "cloudflare:test";
+import { teamAppUrl } from "@g3/site-config";
 import { SITE_TEAM, newTeamId, teamUsers } from "@g3/testing/users";
 import { callAs, jsonAs } from "@g3/testing/worker";
 import { describe, expect, it } from "vitest";
@@ -136,9 +137,8 @@ describe("Onshape", () => {
       fromWorkerSecrets: false,
     });
     expect(JSON.stringify(mine)).not.toContain("a-secret-key");
-    expect(mine.webhookUrl).toBe(
-      `https://${a.teamId.replace("frc", "")}-shop.frcgearbox.com/api/onshape/events`,
-    );
+    expect(mine.webhookUrl).toBe(`${teamAppUrl(a.teamId, "shop")}/api/onshape/events`);
+    expect(new URL(String(mine.webhookUrl)).pathname).toBe("/shop/api/onshape/events");
     expect(await jsonAs(b.admin, "/admin/onshape/config")).toMatchObject({
       documentId: "",
       hasApiKey: false,

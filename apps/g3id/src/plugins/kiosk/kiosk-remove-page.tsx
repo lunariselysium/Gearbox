@@ -44,7 +44,7 @@ export function KioskRemovePage() {
   }, []);
 
   function handleLoginRedirect() {
-    const redirectUri = `${window.location.origin}/kiosk/remove`;
+    const redirectUri = `${window.location.origin}${import.meta.env.BASE_URL}kiosk/remove`;
     navigate(`/login?redirect=${encodeURIComponent(redirectUri)}`);
   }
 

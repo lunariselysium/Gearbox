@@ -72,7 +72,7 @@ describe("signing up without chat", () => {
 
     const email = `${newId()}@gmail.test`;
     const to = await signIn("google", team, `${newId()}:${email}`);
-    expect(to.pathname).toBe("/login/error");
+    expect(to.pathname).toBe("/id/login/error");
     expect(await userByEmail(email)).toBeUndefined();
   });
 
@@ -89,7 +89,7 @@ describe("signing up without chat", () => {
     const id = newId();
     const email = `${id}@gmail.test`;
     const to = await signIn("google", team, `${id}:${email}`);
-    expect(to.pathname).toBe("/signup/name");
+    expect(to.pathname).toBe("/id/signup/name");
     expect(to.searchParams.get("with")).toBe("google");
     expect(to.searchParams.get("token")).toBeTruthy();
 
@@ -98,7 +98,7 @@ describe("signing up without chat", () => {
 
     // Signing in again before entering a name brings them back to that step.
     const again = await signIn("google", team, `${id}:${email}`, "");
-    expect(again.pathname).toBe("/signup/name");
+    expect(again.pathname).toBe("/id/signup/name");
   });
 
   it("makes a pending account with GitHub", async () => {
@@ -106,7 +106,7 @@ describe("signing up without chat", () => {
     const id = String(Math.floor(Math.random() * 1e9));
     const email = `${id}@github.test`;
     const to = await signIn("github", team, `${id}:${email}`);
-    expect(to.pathname).toBe("/signup/name");
+    expect(to.pathname).toBe("/id/signup/name");
     expect(to.searchParams.get("with")).toBe("github");
     expect(await userByEmail(email)).toMatchObject({ teamId: team, status: "pending" });
   });
@@ -115,9 +115,9 @@ describe("signing up without chat", () => {
     const { team } = await teamWithAdmin(true);
     const email = `${newId()}@gmail.test`;
     const failed = await signIn("google", team, `${newId()}:${email}`, "?signup=1&turnstile=bot");
-    expect(failed.pathname).toBe("/login/error");
+    expect(failed.pathname).toBe("/id/login/error");
     const missing = await signIn("google", team, `${newId()}:${email}`, "?signup=1");
-    expect(missing.pathname).toBe("/login/error");
+    expect(missing.pathname).toBe("/id/login/error");
     expect(await userByEmail(email)).toBeUndefined();
   });
 
@@ -125,7 +125,7 @@ describe("signing up without chat", () => {
     const { team } = await teamWithAdmin(true);
     const email = `${newId()}@gmail.test`;
     const to = await signIn("google", team, `${newId()}:${email}`, "");
-    expect(to.pathname).toBe("/login/error");
+    expect(to.pathname).toBe("/id/login/error");
     expect(to.searchParams.get("error")).toContain("Sign up first");
     expect(await userByEmail(email)).toBeUndefined();
   });
@@ -135,11 +135,11 @@ describe("signing up without chat", () => {
     const email = `${newId()}@gmail.test`;
     await createUser({ teamId: await createTeam(), email });
     const taken = await signIn("google", team, `${newId()}:${email}`);
-    expect(taken.pathname).toBe("/login/error");
+    expect(taken.pathname).toBe("/id/login/error");
     expect(taken.searchParams.get("error")).toContain("already exists");
 
     const none = await signIn("google", team, `${newId()}:-`);
-    expect(none.pathname).toBe("/login/error");
+    expect(none.pathname).toBe("/id/login/error");
     expect(none.searchParams.get("error")).toContain("no verified email");
   });
 
@@ -152,7 +152,7 @@ describe("signing up without chat", () => {
     });
     const email = `${newId()}@gmail.test`;
     const to = await signIn("google", team, `${newId()}:${email}`);
-    expect(to.pathname).toBe("/login/error");
+    expect(to.pathname).toBe("/id/login/error");
     expect(await userByEmail(email)).toBeUndefined();
   });
 
@@ -203,7 +203,7 @@ describe("finishing a sign-in on another cookie domain", () => {
       ),
     );
     const to = new URL(back.headers.get("Location") ?? "");
-    expect(to.pathname).toBe("/api/auth/handoff");
+    expect(to.pathname).toBe("/id/api/auth/handoff");
     expect(back.headers.get("Set-Cookie")).toBeNull();
 
     const handed = await g3id(`/auth/handoff?${to.searchParams}`, {

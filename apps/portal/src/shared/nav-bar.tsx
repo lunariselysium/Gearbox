@@ -28,7 +28,7 @@ export function NavBar({ items }: { items: PluginNavItem[] }) {
     <AppNavBar
       version={versionLabel("Portal")}
       title={wordmark("Gearbox")}
-      icon="/favicon.svg"
+      icon={`${import.meta.env.BASE_URL}favicon.svg`}
       link={routerLink}
       items={shown.map((item) => ({
         key: item.to,

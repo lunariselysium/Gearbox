@@ -35,7 +35,7 @@ export function NavBar({ items }: { items: PluginNavItem[] }) {
     <AppNavBar
       version={versionLabel("ID")}
       title={wordmark("ID")}
-      icon="/favicon.svg"
+      icon={`${import.meta.env.BASE_URL}favicon.svg`}
       link={routerLink}
       allApps={isLoggedIn === true}
       signedIn={isLoggedIn}

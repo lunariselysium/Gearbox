@@ -8,7 +8,7 @@ export function App() {
   const navItems = plugins.flatMap((p) => p.navItems ?? []).sort((a, b) => a.order - b.order);
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <div className="flex flex-1 flex-col bg-page">
         <NavBar items={navItems} />
         <Routes>

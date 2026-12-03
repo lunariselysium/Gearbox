@@ -3,11 +3,14 @@ import {
   type Program,
   apiPath,
   isDemoPage,
+  localGateway,
   pageTeamId,
   pageTeamNumber,
   platformHost,
   teamHostLabel,
   teamLabel,
+  teamOfHost,
+  teamOriginVia,
 } from "@g3/site-config";
 import { useEffect, useState } from "react";
 import { Button } from "./button";
@@ -17,20 +20,17 @@ import { ProgramPicker } from "./program-picker";
 
 // Every team from before FTC teams could sign up is FRC until one of its admins says otherwise
 // (the platform's GET/PUT /team/program). The shared bar asks the first admin who opens any of
-// its pages, and it can't be closed until it's answered. An FTC team then moves to its FTC addresses
-// (ftc<number>-<app>.<platform>), and this page goes to the same page there.
+// its pages, and it can't be closed until it's answered. An FTC team then moves to its FTC address
+// (ftc<number>.<platform>), and this page goes to the same page there.
 
 type ProgramState = { teamId: string; program: Program; chosen: boolean; moving: boolean };
 
 /** The same page at the team's new address, once it's moved to `teamId`. */
 function samePageFor(teamId: string): string {
   const url = new URL(window.location.href);
-  const [first, ...rest] = url.hostname.split(".");
-  const from = teamHostLabel(pageTeamId);
-  if (first === from || first.startsWith(`${from}-`)) {
-    url.hostname = [`${teamHostLabel(teamId)}${first.slice(from.length)}`, ...rest].join(".");
-  }
-  return url.toString();
+  if (teamOfHost(url.hostname) !== pageTeamId) return url.toString();
+  const moved = new URL(teamOriginVia(localGateway, teamId));
+  return `${moved.origin}${url.pathname}${url.search}${url.hash}`;
 }
 
 export function ProgramQuestion() {

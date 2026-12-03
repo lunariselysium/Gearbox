@@ -42,7 +42,7 @@ export class WorkerLink {
   connects = 0;
 
   constructor(
-    /** The worker's API base, e.g. https://1648-edge.frcgearbox.com/api */
+    /** The worker's API base, e.g. https://1648.frcgearbox.com/edge/api */
     private workerUrl: string,
     private headers: () => Record<string, string>,
     /** The agent's API (createAgentApp().fetch). */

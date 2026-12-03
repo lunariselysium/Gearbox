@@ -13,9 +13,10 @@ if (!root) throw new Error("Root element not found.");
 
 createRoot(root).render(
   <StrictMode>
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <QuestionProvider>
-        {DrawingPreview && window.location.pathname === "/preview/drawing" ? (
+        {DrawingPreview &&
+        window.location.pathname === `${import.meta.env.BASE_URL}preview/drawing` ? (
           <Suspense fallback={null}>
             <DrawingPreview />
           </Suspense>

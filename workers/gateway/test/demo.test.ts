@@ -9,8 +9,9 @@ import { describe, expect, it } from "vitest";
 // and members' names count here.
 
 const gateway = (url: string, init?: RequestInit) => exports.default.fetch(new Request(url, init));
+/** The demo team's address, or an app on it (/orders). */
 const demo = (app: string) =>
-  `https://${site.demo.teamNumber}${app ? `-${app}` : ""}.${site.platformDomain}`;
+  `https://${site.demo.teamNumber}.${site.platformDomain}${app ? `/${app}` : ""}`;
 const send = (url: string, method: string, body: unknown, ip = "203.0.113.1") =>
   gateway(url, {
     method,
@@ -21,7 +22,7 @@ const send = (url: string, method: string, body: unknown, ip = "203.0.113.1") =>
 describe("the public demo", () => {
   it("refuses team storage policy changes through both public API addresses", async () => {
     for (const url of [
-      `${demo("")}/api/~platform/team/storage/policy`,
+      `${demo("platform")}/api/team/storage/policy`,
       `${demo("id")}/api/admin/team/storage-policy`,
     ]) {
       const response = await send(url, "PUT", { automaticDeletion: false });
@@ -81,9 +82,7 @@ describe("the public demo", () => {
 
   it("refuses what reaches outside the demo, for any method", async () => {
     expect((await gateway(`${demo("id")}/api/slack/install`)).status).toBe(403);
-    expect((await send(`${demo("")}/api/~platform/team/library/orders`, "PUT", {})).status).toBe(
-      403,
-    );
+    expect((await send(`${demo("platform")}/api/team/library/orders`, "PUT", {})).status).toBe(403);
     expect((await send(`${demo("edge")}/api/boxes/pairing-codes`, "POST", {})).status).toBe(403);
     const scan = `${demo("scouting")}/api/scouting/manual-schedule/extract`;
     expect((await send(scan, "POST", {})).status).toBe(403);
@@ -95,7 +94,13 @@ describe("the public demo", () => {
     expect((await lookup(SAFE_TEXT.url[0])).status).toBe(200);
     expect((await lookup("https://example.com/products/anything")).status).toBe(403);
     expect(
-      (await lookup("https://example.com/x", demo("inventory"), "/api/~orders/lookup")).status,
+      (
+        await lookup(
+          "https://example.com/x",
+          `https://${site.demo.teamNumber}-inventory.${site.platformDomain}`,
+          "/api/~orders/lookup",
+        )
+      ).status,
     ).toBe(403);
     expect((await gateway(`${demo("orders")}/api/lookup`)).status).toBe(403);
   });
@@ -119,7 +124,7 @@ describe("the public demo", () => {
 
   it("leaves other teams' text alone", async () => {
     const res = await send(
-      `https://${site.team.number}-orders.${site.platformDomain}/api/requests`,
+      `https://${site.team.number}.${site.platformDomain}/orders/api/requests`,
       "POST",
       { name: "Anything I like" },
     );

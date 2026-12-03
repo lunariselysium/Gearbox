@@ -57,7 +57,7 @@ Every change to an entry is in its History, with who made it.
 
 - A listing can be a part from Orders' catalog. It then shows the catalog's product page and what
   was last paid, and has a Request button that starts a request in Orders. A part is on one entry
-  at most. The catalog is read through Orders' API (`/api/~orders/catalog`); without Orders, a
+  at most. The catalog is read through Orders' API (`/orders/api/catalog`); without Orders, a
   listing shows its own saved copy.
 - When a part is marked received in Orders, the person receiving it can say where it goes, and it's
   added here (`POST /intake` on the worker): to the entry with that listing, or a new entry.

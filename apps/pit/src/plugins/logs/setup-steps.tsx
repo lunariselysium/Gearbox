@@ -79,7 +79,7 @@ export function SetupSteps() {
   const { number, program } = useTeamNames();
   // The downloader finds the team's usual Pit address from the team number it's paired with. A
   // local Pit (pnpm dev) it finds with --dev; any other (staging) it's told in config.env.
-  const pitUrl = window.location.origin;
+  const pitUrl = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, "");
   const { hostname } = window.location;
   const local = hostname === "localhost" || hostname.endsWith(".localhost");
   const elsewhere = !local && pitUrl !== teamAppUrlVia(undefined, pageTeamId, "pit");

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
   type Program,
+  parseExternalAppLabel,
+  parseLegacyTeamLabel,
   parseTeamId,
   teamAppUrl,
   teamIdFor,
@@ -215,8 +217,10 @@ export function TeamNotFoundPage() {
 export function NotFoundPage() {
   const [params] = useSearchParams();
   const host = (params.get("host") ?? "").slice(0, 253);
-  // <label>-<something>: a team's address with an app that doesn't exist.
-  const team = teamOfHostLabel(host.match(/^((?:ftc)?\d{1,5})-/)?.[1] ?? "");
+  // An old one-host-per-app address with an app that doesn't exist (1648-something), or a team's
+  // own app that isn't there (something-external-1648).
+  const first = host.split(".")[0];
+  const team = (parseLegacyTeamLabel(first) ?? parseExternalAppLabel(first))?.team ?? null;
 
   return (
     <Page>

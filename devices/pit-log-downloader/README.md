@@ -75,7 +75,7 @@ None are needed. To change one, copy `config.env.example` to `config.env` in
 | `DATA_DIR` | Where logs, the list of them (`logs.json`) and the pairing are kept | `data` |
 | `PORT` | The status page's port | `3000` |
 | `HOST` | Who can open the status page: `127.0.0.1` for this computer only, `0.0.0.0` for anyone on its networks | `127.0.0.1` |
-| `PIT_URL` | The Pit to pair with, when it isn't the team's usual address (staging) | `https://<team>-pit.frcgearbox.com` |
+| `PIT_URL` | The Pit to pair with, when it isn't the team's usual address (staging) | `https://<team>.frcgearbox.com/pit` |
 
 ## Working on it
 
@@ -85,7 +85,7 @@ pnpm --filter @g3/pit-log-downloader watch -- --dev         # the same, reloadin
 ```
 
 `--dev` pairs with the team's Pit under `pnpm dev`, through the dev gateway
-(`http://1648-pit.gearbox.localhost:8796`, the gateway's address from the repo's
+(`http://1648.gearbox.localhost:8796/pit`, the gateway's address from the repo's
 `.dev-ports.json`), instead of its Pit on Gearbox. A team other than the site's needs to be
 signed up in the local platform first. A pairing made
 with or without it only works the same way: switching asks to pair again. `watch` restarts the

@@ -13,6 +13,5 @@ export function msUntilNextWindow(): number {
 
 /** URL encoded into the QR code — scanned by the member's phone. */
 export function buildQrUrl(type: PageType): string {
-  const origin = window.location.origin;
-  return `${origin}/?action=${type}&w=${currentWindow()}`;
+  return `${window.location.origin}${import.meta.env.BASE_URL}?action=${type}&w=${currentWindow()}`;
 }

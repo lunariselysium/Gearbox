@@ -23,7 +23,7 @@ export function NavBar({ items }: { items: PluginNavItem[] }) {
   return (
     <AppNavBar
       version={versionLabel("Network")}
-      icon="/favicon.svg"
+      icon={`${import.meta.env.BASE_URL}favicon.svg`}
       title={wordmark("Network")}
       link={routerLink}
       items={shown.map((item) => ({

@@ -10,7 +10,7 @@ import { useKiosk } from "./shared/use-auth";
 
 export function App() {
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <ProtectedRoute>
         <AppContent />
       </ProtectedRoute>

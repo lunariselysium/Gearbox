@@ -118,7 +118,7 @@ export default function KioskPage({ types }: Props) {
                       {live ? (
                         <QRCodeSVG
                           className="kiosk__qr-code"
-                          value={`${window.location.origin}/?action=${type}&w=${live.w}`}
+                          value={`${window.location.origin}${import.meta.env.BASE_URL}?action=${type}&w=${live.w}`}
                           size={460}
                           bgColor="#ffffff"
                           fgColor={isSignIn ? QR_SIGN_IN : QR_SIGN_OUT}

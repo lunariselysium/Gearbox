@@ -5,14 +5,18 @@ import react from "@vitejs/plugin-react";
 import { type Plugin, defineConfig } from "vite";
 import { VitePWA } from "vite-plugin-pwa";
 
-// AdvantageScope Lite is static files in public/scope (advantagescope/build.mjs). In dev, /scope/
+// Pit's path on the team's address (siteConfig sets it as `base`).
+const BASE = "/pit";
+
+// AdvantageScope Lite is static files in public/scope (advantagescope/build.mjs). In dev, /pit/scope/
 // is its index.html, as in production, not Pit's page.
 const advantageScopeIndex: Plugin = {
   name: "advantagescope-index",
   configureServer(server) {
+    const scope = `${BASE}/scope`;
     server.middlewares.use((req, _res, next) => {
-      if (req.url === "/scope" || req.url?.startsWith("/scope/?") || req.url === "/scope/") {
-        req.url = `/scope/index.html${req.url.slice(req.url.indexOf("?") >= 0 ? req.url.indexOf("?") : req.url.length)}`;
+      if (req.url === scope || req.url?.startsWith(`${scope}/?`) || req.url === `${scope}/`) {
+        req.url = `${scope}/index.html${req.url.slice(req.url.indexOf("?") >= 0 ? req.url.indexOf("?") : req.url.length)}`;
       }
       next();
     });
@@ -22,10 +26,7 @@ const advantageScopeIndex: Plugin = {
 export default defineConfig({
   plugins: [
     advantageScopeIndex,
-    siteConfig({
-      app: "pit",
-      productionEnv: { VITE_API_BASE_URL: "/api" },
-    }),
+    siteConfig({ app: "pit" }),
 
     react(),
     tailwindcss(),
@@ -40,8 +41,10 @@ export default defineConfig({
         theme_color: "#111827",
         background_color: "#030712",
         display: "standalone",
-        scope: "/",
-        start_url: "/",
+        // Its own installed app, apart from the team's other apps on the same address.
+        id: `${BASE}/`,
+        scope: `${BASE}/`,
+        start_url: `${BASE}/`,
         lang: "en",
         icons: [
           {
@@ -70,20 +73,21 @@ export default defineConfig({
         // AdvantageScope (/scope/) is its own page, too large to download for everyone who opens
         // Pit: it's kept for offline as it's used instead, with its models and logs.
         globIgnores: ["scope/**"],
-        importScripts: ["/scope-cache.js"],
+        importScripts: [`${BASE}/scope-cache.js`],
         // A link to the API is a page load too: it must reach the worker, not get the app's
         // page like every other address does.
-        navigateFallbackDenylist: [/^\/api\//, /^\/scope(\/|$)/],
+        navigateFallbackDenylist: [/^\/pit\/api\//, /^\/pit\/scope(\/|$)/],
         runtimeCaching: [
           {
-            // Dev: same-origin /api/* via Vite proxy
-            // Prod: the same, the API is at /api on the app's own address
+            // Pit's API, /pit/api/* (through Vite's proxy in dev).
             // Not AdvantageScope's match logs and models: large, and read fresh.
             urlPattern: ({ url }) =>
-              url.pathname.startsWith("/api/") && !url.pathname.startsWith("/api/scope/"),
+              url.pathname.startsWith(`${BASE}/api/`) &&
+              !url.pathname.startsWith(`${BASE}/api/scope/`),
             handler: "NetworkFirst",
             options: {
-              cacheName: "api-cache",
+              // Every app on the team's address shares its caches: named for the app.
+              cacheName: "pit-api-cache",
               networkTimeoutSeconds: 10,
               expiration: {
                 maxEntries: 200,
@@ -102,11 +106,5 @@ export default defineConfig({
     port: 5175,
     strictPort: true,
     allowedHosts: [".grayjn.com"],
-    proxy: {
-      "/api": {
-        target: "http://localhost:8789",
-        rewrite: (path) => path.replace(/^\/api/, ""),
-      },
-    },
   },
 });

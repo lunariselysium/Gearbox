@@ -92,7 +92,7 @@ const stagingRoutes = () => {
   ].join("");
 };
 
-/** A production address as staging's: https://1648-orders.frcgearbox.com → https://1648-orders-dev.g3robotics.com. */
+/** A production address as staging's: https://1648.frcgearbox.com/orders → https://1648-dev.g3robotics.com/orders. */
 function stagingUrl(url: string): string {
   const { hostname, pathname } = new URL(url);
   const { domain, suffix } = site.staging;

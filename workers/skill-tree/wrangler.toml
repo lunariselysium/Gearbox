@@ -35,7 +35,7 @@ database_id = "a8a17637-93f3-4fcd-b04a-91181b993673"
 migrations_dir = "src/db/migrations"
 
 [env.production.vars]
-FRONTEND_URL = "https://1648-skill-tree.frcgearbox.com"
+FRONTEND_URL = "https://1648.frcgearbox.com/skill-tree"
 
 # The app's page, served by this worker in production; only /api/* runs the worker code, and
 # other paths fall back to index.html for the app's router. Wrangler builds the page before
@@ -68,7 +68,7 @@ database_id = "54699b76-3f9a-4b44-8d82-42e0f79478a6"
 migrations_dir = "src/db/migrations"
 
 [env.staging.vars]
-FRONTEND_URL = "https://1648-skill-tree-dev.g3robotics.com"
+FRONTEND_URL = "https://1648-dev.g3robotics.com/skill-tree"
 
 [env.staging.build]
 command = "GEARBOX_STAGING=1 pnpm --filter @g3/skill-tree build"

@@ -145,12 +145,17 @@ export const scopeRoutes = new Hono<AppEnv>()
   .get("/sign-in", (c) => {
     const teamId = requestTeamId(c);
     const gateway = c.env.LOCAL_GATEWAY_URL || undefined;
+    const pit = teamAppUrlVia(gateway, teamId, "pit");
+    const base = new URL(pit).pathname.replace(/\/$/, "");
     let path = "/scope/";
     try {
       const back = new URL(c.req.query("return") ?? "");
-      if (back.pathname.startsWith("/scope/")) path = back.pathname + back.search;
+      const inPit = back.pathname.startsWith(`${base}/scope/`)
+        ? back.pathname.slice(base.length)
+        : "";
+      if (inPit) path = inPit + back.search;
     } catch {}
-    const returnTo = teamAppUrlVia(gateway, teamId, "pit") + path;
+    const returnTo = pit + path;
     return c.redirect(
       `${teamAppUrlVia(gateway, teamId, "id")}/login?redirect=${encodeURIComponent(returnTo)}`,
     );

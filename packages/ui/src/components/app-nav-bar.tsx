@@ -13,6 +13,7 @@ import {
   site,
 } from "@g3/site-config";
 import { type ComponentType, type ReactNode, useEffect, useRef, useState } from "react";
+import { pageApp, pagePathname } from "../app-path";
 import { useSignedInUser, useTeamApps } from "../session";
 import { usePageTeamAvatar, useTeamIcon, useTeamUiSettings } from "../team-ui";
 import { useTheme } from "../theme";
@@ -232,7 +233,7 @@ export function AppNavBar({
     : "g3-nav-icon";
 
   // The team's home, then its apps that are on, in the order of the home's grid.
-  const here = typeof window === "undefined" ? "" : window.location.host;
+  const here = typeof window === "undefined" ? null : pageApp();
   const appLinks: { key: string; label: string; href: string }[] =
     allApps && user
       ? [
@@ -251,8 +252,8 @@ export function AppNavBar({
       : [];
   // "Need help?": the doc about this page, else the app's front page in the docs
   // (`helpUrl`, from each doc's `pages:`). Worked out as the bar draws, so it follows the page.
-  const thisApp = appLinks.find((app) => new URL(app.href, window.location.href).host === here);
-  const help = team ? helpUrl(window.location.pathname, thisApp?.key as AppName | undefined) : null;
+  const thisApp = appLinks.find((app) => app.key === here);
+  const help = team ? helpUrl(pagePathname(), thisApp?.key as AppName | undefined) : null;
   // Tutorial mode: the same docs page beside the app, on a wide enough window, never on a
   // screen that keeps people in one app (a kiosk).
   const tutorialOn = useTutorial();
@@ -263,7 +264,7 @@ export function AppNavBar({
   // the team has off, or a doc about no app page (Getting started), leaves the app as it is.
   const followDoc = (doc: TutorialDocMessage) => {
     if (!doc.app || !doc.path) return;
-    const here = helpDocFor(window.location.pathname);
+    const here = helpDocFor(pagePathname());
     if (here?.section === doc.section) {
       if (here.slug !== doc.slug) navigateInApp(doc.path);
       return;
@@ -271,7 +272,7 @@ export function AppNavBar({
     const target = appLinks.find((app) => app.key === doc.app);
     if (!target) return;
     handOffDoc(doc.pathname);
-    window.location.assign(new URL(doc.path, target.href).href);
+    window.location.assign(`${target.href}${doc.path}`);
   };
   // Reports go to Gearbox's public GitHub. A team's signed-in member sends one through the
   // platform; anyone else (signed out, the demo, a page that's no team's) opens GitHub's own form,
@@ -481,7 +482,7 @@ export function AppNavBar({
               <div className="g3-nav-drawer-group g3-nav-drawer-apps">
                 <span className="g3-nav-drawer-title">All Apps</span>
                 {appLinks.map((app) => {
-                  const current = new URL(app.href, window.location.href).host === here;
+                  const current = app.key === here;
                   return (
                     <a
                       key={app.key}

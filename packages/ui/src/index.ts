@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import "./carry";
 import { useIsOnline } from "./hooks/use-is-online";
 export { useIsOnline };
 
@@ -72,3 +73,4 @@ export {
   useTeamChat,
 } from "./session";
 export { redirectToSignIn, signInUrl } from "./sign-in";
+export { appBase, appHref, pageApp, pagePathname } from "./app-path";

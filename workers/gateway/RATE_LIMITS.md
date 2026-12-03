@@ -17,8 +17,9 @@ vendor lookup, Onshape, reports, exports, imports, sync, refresh, printing, anal
 data. Other routes still receive general API and mutation limits. Review the classification in
 `src/rate-limit.ts` when adding an external API integration or expensive query.
 
-IP counters are shared across teams, hostnames, paths, query strings, and cookies. `/api/~app/`
-aliases get the same protection as direct routes. Only Cloudflare's `CF-Connecting-IP` is used;
+IP counters are shared across teams, hostnames, paths, query strings, and cookies. Routes are
+matched on the path the app sees (`/orders/api/x` as `/api/x`), and an old address's `/api/~app/`
+alias the same, so every way to a route gets the same protection. Only Cloudflare's `CF-Connecting-IP` is used;
 client-supplied forwarded-IP and identity headers do not choose the key. Requests without the
 Cloudflare header share an `unknown` bucket. Shared school networks also share IP quotas;
 check 429 logs during events before adjusting thresholds.

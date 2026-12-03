@@ -36,7 +36,7 @@ index cb79b2d..e0a7b4d 100644
 +  let assetBase: { [name: string]: string } = {};
 +  for (let [indexUrl, base] of [
 +    ["bundledAssets/index.json", currentPath + "bundledAssets/"],
-+    ["/api/scope/assets", "/api/scope/assets/"]
++    [location.pathname.replace(/\/scope\/.*$/, "") + "/api/scope/assets", location.pathname.replace(/\/scope\/.*$/, "") + "/api/scope/assets/"]
 +  ]) {
 +    let index: { [path: string]: any };
 +    try {
@@ -113,7 +113,7 @@ index f8e6a0d..0ef2333 100644
            let response: Response;
            try {
 -            response = await fetch(`logs?folder=${encodeURIComponent(path)}`);
-+            response = await fetch(`/api/scope/logs?folder=${encodeURIComponent(path)}`);
++            response = await fetch(`${location.pathname.replace(/\/scope\/.*$/, "")}/api/scope/logs?folder=${encodeURIComponent(path)}`);
            } catch (e) {
              sendMessage(port, "show-error", "Fetch failed");
              return;
@@ -147,7 +147,7 @@ index f8e6a0d..0ef2333 100644
          if (prefsRaw !== null) mergePreferences(prefs, JSON.parse(prefsRaw));
  
 -        let response = await fetch(`logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`);
-+        let response = await fetch(`/api/scope/logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`);
++        let response = await fetch(`${location.pathname.replace(/\/scope\/.*$/, "")}/api/scope/logs/${encodeURIComponent(path)}?folder=${encodeURIComponent(prefs.remotePath)}`);
          let buffer = await response.arrayBuffer();
          let array = new Uint8Array(buffer);
  
@@ -161,7 +161,7 @@ index 0000000..4b91ca1
 +// Pit keeps them (GET/PUT /api/scope/settings), and main.ts reads and writes them through this
 +// `localStorage` in place of the browser's.
 +
-+const ENDPOINT = "/api/scope/settings";
++const ENDPOINT = location.pathname.replace(/\/scope\/.*$/, "") + "/api/scope/settings";
 +const SAVE_DELAY_MS = 1000;
 +
 +const values = new Map<string, string>();
@@ -175,7 +175,7 @@ index 0000000..4b91ca1
 +    const response = await fetch(ENDPOINT, { credentials: "same-origin" });
 +    if (response.status === 401) {
 +      // Signed out: to the team's sign-in page, coming back here.
-+      location.replace("/api/scope/sign-in?return=" + encodeURIComponent(location.href));
++      location.replace(location.pathname.replace(/\/scope\/.*$/, "") + "/api/scope/sign-in?return=" + encodeURIComponent(location.href));
 +      await new Promise(() => {});
 +    }
 +    if (!response.ok) return;
@@ -411,7 +411,7 @@ index 207bf5a..931e2a9 100644
      if (ASSET_INPUT.files !== null && ASSET_INPUT.files.length > 0) {
        PROGRESS_TEXT.innerText = "Uploading file...";
 -      const API_ENDPOINT = "../uploadAsset";
-+      const API_ENDPOINT = "/api/scope/assets";
++      const API_ENDPOINT = location.pathname.replace(/\/scope\/.*$/, "") + "/api/scope/assets";
        const request = new XMLHttpRequest();
        const formData = new FormData();
  

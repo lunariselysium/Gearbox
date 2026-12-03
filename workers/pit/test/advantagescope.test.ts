@@ -312,23 +312,23 @@ describe("settings", () => {
 
   it("sends a signed-out visitor to the team's sign-in, back to AdvantageScope only", async () => {
     const res = await call(
-      `/scope/sign-in?return=${encodeURIComponent("http://x.test/scope/?log=a_Qual-1.wpilog")}`,
+      `/scope/sign-in?return=${encodeURIComponent("http://x.test/pit/scope/?log=a_Qual-1.wpilog")}`,
       { headers: { "X-Team-Id": "frc4242" }, redirect: "manual" },
     );
     expect(res.status).toBe(302);
     const to = new URL(res.headers.get("Location") ?? "");
-    expect(to.hostname).toContain("4242-id");
-    expect(to.pathname).toBe("/login");
+    expect(to.hostname.split(".")[0]).toBe("4242");
+    expect(to.pathname).toBe("/id/login");
     const back = new URL(to.searchParams.get("redirect") ?? "");
-    expect(back.hostname).toContain("4242-pit");
-    expect(back.pathname + back.search).toBe("/scope/?log=a_Qual-1.wpilog");
+    expect(back.hostname.split(".")[0]).toBe("4242");
+    expect(back.pathname + back.search).toBe("/pit/scope/?log=a_Qual-1.wpilog");
 
     const elsewhere = await call(
       `/scope/sign-in?return=${encodeURIComponent("https://evil.test/steal")}`,
       { headers: { "X-Team-Id": "frc4242" }, redirect: "manual" },
     );
     const redirect = new URL(elsewhere.headers.get("Location") ?? "").searchParams.get("redirect");
-    expect(new URL(redirect ?? "").pathname).toBe("/scope/");
+    expect(new URL(redirect ?? "").pathname).toBe("/pit/scope/");
   });
 });
 
@@ -598,7 +598,7 @@ describe("built-in assets", () => {
       );
     },
   } as unknown as Fetcher;
-  const base = "https://1648-pit.example/scope/bundledAssets/Robot_Kit";
+  const base = "https://pit-1648.example/scope/bundledAssets/Robot_Kit";
 
   it("sends a model from its gzipped copy, and anything else as it is", async () => {
     files.set(

@@ -62,7 +62,7 @@ binding = "LOGS"
 bucket_name = "g3-bucket"
 
 [env.production.vars]
-FRONTEND_URL = "https://1648-pit.frcgearbox.com"
+FRONTEND_URL = "https://1648.frcgearbox.com/pit"
 # TBA_AUTH_KEY and NEXUS_API_KEY are secrets — set via `wrangler secret put <NAME> --env production`
 
 # The app's page, served by this worker in production; only /api/* runs the worker code, and
@@ -110,7 +110,7 @@ binding = "LOGS"
 bucket_name = "g3-bucket-staging"
 
 [env.staging.vars]
-FRONTEND_URL = "https://1648-pit-dev.g3robotics.com"
+FRONTEND_URL = "https://1648-dev.g3robotics.com/pit"
 
 [env.staging.build]
 command = "GEARBOX_STAGING=1 pnpm --filter @g3/pit build"

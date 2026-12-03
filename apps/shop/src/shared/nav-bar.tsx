@@ -48,7 +48,7 @@ export function NavBar({ items }: { items: PluginNavItem[] }) {
   return (
     <AppNavBar
       version={versionLabel("Shop")}
-      icon="/favicon.svg"
+      icon={`${import.meta.env.BASE_URL}favicon.svg`}
       title={wordmark("Shop")}
       homeHref={logoHref}
       link={routerLink}

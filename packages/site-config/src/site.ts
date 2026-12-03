@@ -21,13 +21,13 @@ export const site = {
 
   /**
    * The platform's domain: its public site and team sign-up at the domain itself, and every team's
-   * apps at <number>-<app>.<platform domain>, this file's team included (1648-orders.frcgearbox.com).
+   * apps at <number>.<platform domain>/<app>, this file's team included (1648.frcgearbox.com/orders).
    */
   platformDomain: "frcgearbox.com",
 
   /**
    * Staging (roadmap 0.2), deployed from `main`: every platform address with `suffix` on its first
-   * label, on `domain` (1648-orders-dev.g3robotics.com, its platform at dev.g3robotics.com). A
+   * label, on `domain` (1648-dev.g3robotics.com/orders, its platform at dev.g3robotics.com). A
    * domain apart from production's, so the two never share a cookie; the free certificate covers
    * it, since it's one level deep.
    */

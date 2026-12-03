@@ -5,23 +5,9 @@ import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
 
 export default defineConfig({
-  plugins: [
-    siteConfig({
-      app: "attendance",
-      productionEnv: { VITE_API_URL: "/api" },
-    }),
-    react(),
-    tailwindcss(),
-  ],
+  plugins: [siteConfig({ app: "attendance" }), react(), tailwindcss()],
   server: {
     port: 5181,
     strictPort: true,
-    proxy: {
-      "/api": {
-        target: "http://localhost:8791",
-        changeOrigin: true,
-        rewrite: (path) => path.replace(/^\/api/, ""),
-      },
-    },
   },
 });

@@ -99,7 +99,12 @@ export async function recolorPng(png: Uint8Array, color: string): Promise<Uint8A
   return encodePng(recolorPixels(decoded.pixels, color), decoded.chunks);
 }
 
-/** A manifest with `?v=<color>` on each of its own icon files' addresses. */
+/**
+ * A manifest with `?v=<color>` on each of its own icon files' addresses. `base` is the manifest's
+ * address as its app sees it (/manifest.webmanifest, without the app's path on the team's
+ * address), so each icon is written relative to the manifest: icon-192.png?v=…, which the
+ * browser reads under the app's path.
+ */
 export function rewriteManifest(text: string, base: URL, color: string): string | null {
   let manifest: { icons?: { src?: unknown }[] };
   try {
@@ -113,7 +118,7 @@ export function rewriteManifest(text: string, base: URL, color: string): string 
     const src = new URL(icon.src, base);
     if (src.origin !== base.origin || !ICON_FILES.has(src.pathname)) continue;
     src.searchParams.set("v", color.slice(1));
-    icon.src = `${src.pathname}${src.search}`;
+    icon.src = `${src.pathname.slice(1)}${src.search}`;
   }
   return JSON.stringify(manifest);
 }
@@ -122,12 +127,14 @@ const recolored = new Map<string, Uint8Array>();
 
 /**
  * The app's manifest or one of its icon files, for a team with its own color; null for any other
- * request (and for a team on the built-in color), which goes on as usual. `original` fetches the
- * file from the app.
+ * request (and for a team on the built-in color), which goes on as usual. `url` is the address as
+ * the app sees it (without its path on the team's address, `app`: "/orders", "" for Portal), and
+ * `original` fetches the file from the app.
  */
 export async function teamIcon(
   request: Request,
   url: URL,
+  app: string,
   team: string,
   g3id: Fetcher,
   original: (path: string) => Promise<Response>,
@@ -138,7 +145,8 @@ export async function teamIcon(
   const color = await teamColor(g3id, team);
   if (!color) return null;
 
-  const key = `${url.host}${pathname}${color}`;
+  // Every app is on the team's address: each has its own icons.
+  const key = `${url.host}${app}${pathname}${color}`;
   let body: string | Uint8Array | undefined = recolored.get(key);
   let headers: Headers;
   if (pathname === MANIFEST) {

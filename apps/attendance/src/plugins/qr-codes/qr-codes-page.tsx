@@ -22,7 +22,8 @@ const DISPLAYS = [
 
 /** Where an admin finds the QR codes members scan, and how to put them on a shop screen. */
 export function QrCodesPage() {
-  const origin = window.location.origin;
+  // Attendance's own address: its path on the team's (…/attendance).
+  const base = `${window.location.origin}${import.meta.env.BASE_URL}`.replace(/\/$/, "");
   return (
     <Page
       title="QR Codes"
@@ -40,11 +41,16 @@ export function QrCodesPage() {
                 <p className="font-medium text-secondary-900">{display.name}</p>
                 <p className="text-sm text-secondary-600">{display.use}</p>
                 <p className="mt-1 break-all font-mono text-xs text-secondary-500">
-                  {origin}
+                  {base}
                   {display.path}
                 </p>
               </div>
-              <a href={display.path} target="_blank" rel="noreferrer" className={buttonClass()}>
+              <a
+                href={`${base}${display.path}`}
+                target="_blank"
+                rel="noreferrer"
+                className={buttonClass()}
+              >
                 Open
               </a>
             </li>

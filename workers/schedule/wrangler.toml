@@ -41,7 +41,7 @@ database_id = "24657c2f-7a5e-4dc7-8bae-f06009229b05"
 migrations_dir = "src/db/migrations"
 
 [env.production.vars]
-FRONTEND_URL = "https://1648-schedule.frcgearbox.com"
+FRONTEND_URL = "https://1648.frcgearbox.com/schedule"
 
 # The app's page, served by this worker in production; only /api/* runs the worker code, and
 # other paths fall back to index.html for the app's router. Wrangler builds the page before
@@ -77,7 +77,7 @@ database_id = "353b7713-4b00-47d8-8e7d-ac1e6dd598fb"
 migrations_dir = "src/db/migrations"
 
 [env.staging.vars]
-FRONTEND_URL = "https://1648-schedule-dev.g3robotics.com"
+FRONTEND_URL = "https://1648-dev.g3robotics.com/schedule"
 
 [env.staging.build]
 command = "GEARBOX_STAGING=1 pnpm --filter @g3/schedule build"

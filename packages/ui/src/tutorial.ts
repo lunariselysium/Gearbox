@@ -2,6 +2,7 @@
 import { apiPath } from "@g3/site-config";
 import { DOCS_FEATURES, type DocsFeature } from "@g3/site-config/help";
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { appHref, pagePathname } from "./app-path";
 import { sharedCookieAttributes } from "./shared-cookie";
 
 // Tutorial mode (computers only): the app takes the left two thirds of the window and the docs
@@ -109,8 +110,8 @@ export const isTutorialDocMessage = (data: unknown): data is TutorialDocMessage 
  * BrowserRouter, which follows the address on a popstate event.
  */
 export function navigateInApp(path: string) {
-  if (`${window.location.pathname}${window.location.search}` === path) return;
-  window.history.pushState({}, "", path);
+  if (`${pagePathname()}${window.location.search}` === path) return;
+  window.history.pushState({}, "", appHref(path));
   window.dispatchEvent(new PopStateEvent("popstate"));
 }
 

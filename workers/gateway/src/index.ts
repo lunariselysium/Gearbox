@@ -1,12 +1,16 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import {
   type AppName,
+  CARRIED_STORAGE_KEYS,
+  CARRY_FRAGMENT,
   CONSOLE_HOSTS,
   DEMO_HOST_LABEL,
   DEV_DOMAIN,
   DOCS_HOSTS,
-  TEAM_HOST_APPS,
+  appOfPath,
+  currentTeamUrl,
   demoTeamId,
+  externalAppOf,
   isAllowedOrigin,
   isStaging,
   platformHost,
@@ -17,7 +21,8 @@ import {
   teamAppUrlVia,
   teamHostLabel,
   teamKey,
-  teamOfHostLabel,
+  teamOfHost,
+  teamOriginVia,
 } from "@g3/site-config";
 import devPorts from "../../../.dev-ports.json";
 import { limitRequestBody } from "./body-limit";
@@ -26,19 +31,29 @@ import { teamIcon } from "./icons";
 import { type RateLimitEnv, checkRateLimit } from "./rate-limit";
 
 // The one worker on the platform's domain (and *.<domain>, the site team's own, for its retired
-// addresses): works out the team and app from the hostname and sends the request to that app's
-// worker. Each app's worker serves the app's page and its API at /api (see
-// @g3/site-config/worker). <platform> is site.ts's `platformDomain`, where every team's apps are,
-// G3's included; <domain> its `domain`, G3's own (its public website).
+// addresses): works out the team from the hostname and the app from the path, and sends the
+// request to that app's worker, without the app's path (/orders/requests → /requests). Each app's
+// worker serves the app's page and its API at /api (see @g3/site-config/worker). <platform> is
+// site.ts's `platformDomain`, where every team's apps are, G3's included; <domain> its `domain`,
+// G3's own (its public website).
 //   <platform>/, www.<platform>/   → the platform worker: public site and team sign-up
 //   admin.<platform>/              → the platform worker: the operators' console
 //   docs.<platform>/               → the platform worker: the docs (setting up and using each app)
-//   <number>.<platform>/...        → that FRC team's home (Portal)
-//   <number>-<app>.<platform>/...  → the app, for FRC team <number>
-//   ftc<number>.<platform>/..., ftc<number>-<app>.<platform>/...
-//                                  → the same, for FTC team <number>
-//   <any of those>/api/~<app>/...  → another app's /api/..., for the same team: how one app's page
-//                                    calls another's API (`apiPath` in @g3/site-config)
+//   <number>.<platform>/<app>/...  → the app, for FRC team <number> (its API at /<app>/api)
+//   <number>.<platform>/platform/api/...
+//                                  → the platform's API, for the team
+//   <number>.<platform>/...        → anything else: that team's home (Portal)
+//   ftc<number>.<platform>/...     → the same, for FTC team <number>
+//   <number>-<app>.<platform>/...  → the old form, one host per app: a page saying the address
+//                                    changed, with Continue to <number>.<platform>/<app>; anything
+//                                    else a 308 there (/api/~<other> to /<other>/api). A WebSocket
+//                                    upgrade, which can't follow a redirect, is answered as if it
+//                                    came to the new address: an edge box's link, until its agent
+//                                    rewrites its address
+//   <slug>-external-<number>.<platform>
+//                                  → a team's own app on its own server (planned:
+//                                    docs/roadmap/connections.md), never a path on the team's
+//                                    address; "No such app" for now
 //   demo.<platform>/               → redirected to the public demo team's home (roadmap Phase 5)
 //   id.<platform>/                 → G3ID, for no team: where sign-in providers call back
 //                                    (`signInCallbackApiUrl`); the team is in the sign-in's state
@@ -50,11 +65,12 @@ import { type RateLimitEnv, checkRateLimit } from "./rate-limit";
 //
 // Local dev (roadmap 2.9; `LOCAL_DEV` in wrangler.toml's dev settings, `pnpm dev`): the gateway
 // runs on one port (8796), with gearbox.localhost standing for the platform's domain:
-// gearbox.localhost:8796 is the platform, 9999-orders.gearbox.localhost:8796 team 9999's Orders,
-// 1648-id.gearbox.localhost:8796 this team's G3ID. /api goes to each app's local worker, pages to its Vite dev server (.dev-ports.json).
+// gearbox.localhost:8796 is the platform, 9999.gearbox.localhost:8796/orders team 9999's Orders.
+// /api goes to each app's local worker, pages to its Vite dev server (.dev-ports.json), whole:
+// each app's Vite server serves it under its path.
 //
 // Staging (roadmap 0.2, `define` in wrangler.toml's [env.staging]): the same, with every platform
-// address staging's (`platformHost` in @g3/site-config): 1648-orders-dev.g3robotics.com, the
+// address staging's (`platformHost` in @g3/site-config): 1648-dev.g3robotics.com/orders, the
 // platform at dev.g3robotics.com. Its routes are only those names, and G3's retired addresses stay
 // production's.
 //
@@ -65,8 +81,8 @@ import { type RateLimitEnv, checkRateLimit } from "./rate-limit";
 //   page at the new ones and pass API calls on to the team (devices and webhooks set up with the
 //   old address keep working), until another team signs up with the old id.
 // - A team-number host only answers for a team the platform has (signed up and active), and an
-//   app's address (and /api/~<app>) only for an app the team has switched on (roadmap 4.6): any
-//   other answers "not enabled". Sign-in, the team's home and the platform's API are always on.
+//   app (its path on the team's address) only for an app the team has switched on (roadmap 4.6):
+//   any other answers "not enabled". Sign-in, the team's home and the platform's API are always on.
 //   What the platform says is remembered for a minute, so a change shows within one.
 // - A session belonging to another team's member is dropped: the app sees a signed-out request.
 // - An /api request from another team's page (its Origin) is refused. Every app's CORS allows the
@@ -174,40 +190,40 @@ function gone(request: Request, moved: string): Response {
   });
 }
 
-const TEAM_HOST_APP = new Map<string, AppName>(
-  Object.entries(TEAM_HOST_APPS).map(([app, host]) => [host, app as AppName]),
-);
+/**
+ * Where a request goes: the app (or the platform), its team (null on platform hosts, which serve
+ * every team), the path the app sees (`rest`: /orders/requests → /requests), and what was taken off
+ * it (`prefix`: "/orders"; "" for Portal and platform hosts).
+ */
+type Target = Route & { prefix: string; rest: string };
 
 /**
- * The app and team a hostname is for; "unknown app" for a team host naming no app; null for a
- * hostname that isn't an app at all.
+ * The app and team an address is for; "unknown app" for a team's own app (not served yet:
+ * docs/roadmap/connections.md); null for a hostname that isn't an app at all. On a team's address
+ * the first path segment names the app (appOfPath); anything else is Portal's.
  */
-export function route(hostname: string): Route | "unknown app" | null {
+export function route(hostname: string, pathname = "/"): Target | "unknown app" | null {
   const known = PLATFORM_ROUTES.get(hostname);
-  if (known) return known;
-  const label = platformLabel(hostname);
-  if (!label) return null;
-  const match = label.match(/^((?:ftc)?[1-9]\d*)(?:-(.+))?$/);
-  const team = match ? teamOfHostLabel(match[1]) : null;
-  if (!match || !team) return null;
-  const app = match[2] === undefined ? "portal" : TEAM_HOST_APP.get(match[2]);
-  if (!app) return "unknown app";
-  return { app, team };
+  if (known) return { ...known, prefix: "", rest: pathname };
+  const team = teamOfHost(hostname);
+  if (team === null) return externalAppOf(hostname) ? "unknown app" : null;
+  return { team, ...appOfPath(pathname) };
 }
 
 /**
  * Whether a page at `origin` may call a team's API: one of the team's own pages, or a page of no
  * team (www, the platform's hosts; localhost in local dev). A platform host's API takes any of the
- * domain's.
+ * domain's but a team's own app's.
  */
 function originAllowed(origin: string, team: string | null, local: boolean): boolean {
   // A page on the dev gateway is checked as the platform address it stands for.
   const stands = local ? fromLocalHost(new URL(origin).hostname) : null;
   const checked = stands ? `https://${stands}` : origin;
   if (!isAllowedOrigin(checked, local)) return false;
-  const from = route(new URL(checked).hostname);
-  if (team === null || from === null) return true;
-  return from !== "unknown app" && (from.team === null || from.team === team);
+  const host = new URL(checked).hostname;
+  if (externalAppOf(host) || currentTeamUrl(checked)) return false;
+  const from = teamOfHost(host);
+  return team === null || from === null || from === team;
 }
 
 // Lookups through the platform and G3ID, remembered for a minute in this isolate: a team never disappears in a
@@ -269,12 +285,51 @@ const appEnabled = (apps: OnApps, app: Worker) =>
   ALWAYS_ON.has(app) || apps === "all" || apps.includes(app);
 
 /** The same page at the team's new address (a team that moved: see above). */
-function movedPage(url: URL, from: string, to: string): Response {
-  const [first, ...rest] = url.hostname.split(".");
-  const label = first.replace(new RegExp(`^${teamHostLabel(from)}(?=-|$)`), teamHostLabel(to));
-  const moved = new URL(url);
-  moved.hostname = [label, ...rest].join(".");
+function movedPage(url: URL, to: string, local: boolean): Response {
+  const moved = new URL(
+    `${url.pathname}${url.search}`,
+    teamOriginVia(local ? url.origin : undefined, to),
+  );
   return Response.redirect(moved.toString(), 302);
+}
+
+const HTML_ESCAPES: Record<string, string> = {
+  "&": "&amp;",
+  "<": "&lt;",
+  ">": "&gt;",
+  '"': "&quot;",
+  "'": "&#39;",
+};
+const escapeHtml = (text: string) => text.replace(/[&<>"']/g, (c) => HTML_ESCAPES[c]);
+
+/**
+ * Carries what the device kept on the old address (CARRIED_STORAGE_KEYS) to the new one, in the
+ * Continue link's fragment, which @g3/ui reads (carry.ts). Each origin has its own storage. At
+ * most CARRY_LIMIT characters: an address can't be much longer.
+ */
+const CARRY_LIMIT = 60_000;
+const carryScript = `(function(){try{var keep=${CARRIED_STORAGE_KEYS.toString()},out={},size=0,any=false;for(var i=0;i<localStorage.length;i++){var k=localStorage.key(i);if(!k||!keep.test(k))continue;var v=localStorage.getItem(k);if(v===null||size+k.length+v.length>${CARRY_LIMIT})continue;size+=k.length+v.length;out[k]=v;any=true}if(any){var a=document.querySelector("a.continue");a.href=a.href.split("#")[0]+"#${CARRY_FRAGMENT}"+encodeURIComponent(JSON.stringify(out))}}catch(e){}})();`;
+
+/** An old one-host-per-app address (see above): a page saying so, with Continue to the new one. */
+function addressChanged(to: string): Response {
+  const href = escapeHtml(to);
+  const body = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><meta name="referrer" content="origin"><title>This address has changed</title><style>body{font-family:system-ui,sans-serif;margin:0;min-height:100vh;display:flex;align-items:center;justify-content:center;background:#f4f6f7;color:#1a1a1a}main{max-width:30rem;padding:1.5rem}p{line-height:1.5}code{word-break:break-all}a.continue{display:inline-block;margin-top:.5rem;padding:.6rem 1.4rem;border-radius:.5rem;background:#1a1a1a;color:#fff;text-decoration:none;font-weight:600}@media (prefers-color-scheme:dark){body{background:#171717;color:#ededed}a.continue{background:#ededed;color:#171717}}</style></head><body><main><h1>This address has changed</h1><p>Each team's Gearbox apps are now on one address, with the app's name after the team's. Update your bookmarks and anything else that saved this address. The new one is:</p><p><code>${href}</code></p><a class="continue" href="${href}">Continue</a></main><script>${carryScript}</script></body></html>`;
+  return new Response(body, {
+    headers: { "Content-Type": "text/html; charset=utf-8", "Cache-Control": "no-store" },
+  });
+}
+
+/**
+ * An installed app's service worker on an old address (Pit's and Shop's, `sw.js`): one that
+ * removes itself and reloads its pages, which then get the notice above. Without it, the old one
+ * would keep showing the app it saved and never reach the new address.
+ */
+const SERVICE_WORKER = "/sw.js";
+function retireServiceWorker(): Response {
+  const script = `self.addEventListener("install",function(){self.skipWaiting()});self.addEventListener("activate",function(e){e.waitUntil(self.registration.unregister().then(function(){return caches.keys()}).then(function(keys){return Promise.all(keys.map(function(k){return caches.delete(k)}))}).then(function(){return self.clients.matchAll({type:"window"})}).then(function(clients){clients.forEach(function(c){c.navigate(c.url)})}))});`;
+  return new Response(script, {
+    headers: { "Content-Type": "text/javascript; charset=utf-8", "Cache-Control": "no-store" },
+  });
 }
 
 /** A team whose data is moving to its new id (see above): a short page, or 503 for an API call. */
@@ -312,7 +367,8 @@ function nothingHere(request: Request, url: URL, local: boolean, error: string):
 
 /** A browser asking for a page (not an API call). */
 function wantsPage(request: Request, url: URL): boolean {
-  const isApi = url.pathname === "/api" || url.pathname.startsWith("/api/");
+  const { rest } = appOfPath(url.pathname);
+  const isApi = rest === "/api" || rest.startsWith("/api/");
   return !isApi && (request.headers.get("Accept") ?? "").includes("text/html");
 }
 
@@ -322,12 +378,10 @@ function platformOrigin(url: URL, local: boolean): string {
   return `${url.protocol}//${DEV_DOMAIN}${url.port ? `:${url.port}` : ""}`;
 }
 
-/** The team's home for a team address: <label>-<app>.<domain> → <label>.<domain>. */
-function homeOf(url: URL, local: boolean): string {
-  const [first, ...rest] = url.hostname.split(".");
-  const label = first.split("-")[0];
-  if (!local) return `https://${platformHost(label)}`;
-  return `${url.protocol}//${[label, ...rest].join(".")}${url.port ? `:${url.port}` : ""}`;
+/** The team's home (its address's root), or the platform's for a platform host. */
+function homeOf(url: URL, team: string | null, local: boolean): string {
+  if (team === null) return platformOrigin(url, local);
+  return teamOriginVia(local ? url.origin : undefined, team);
 }
 
 /** An app the team hasn't switched on: a short page (JSON for API calls). */
@@ -439,7 +493,25 @@ export default {
       const home = teamAppUrlVia(local ? url.origin : undefined, demoTeamId, "portal");
       return Response.redirect(`${home}/`, 302);
     }
-    const target = route(host);
+    // The old form, one host per app (1648-orders): a page says the address changed, with
+    // Continue to the same page at the current one (1648.<platform>/orders); anything else is
+    // redirected there (308 keeps an API call's method and body). A WebSocket upgrade can't follow
+    // a redirect, so an edge box's link on its old address is answered as if it came to the new
+    // one, until its agent rewrites the address itself.
+    const current = currentTeamUrl(url);
+    let routed = url;
+    if (current) {
+      if (url.pathname === SERVICE_WORKER) return retireServiceWorker();
+      if (request.headers.get("Upgrade")?.toLowerCase() !== "websocket") {
+        if (wantsPage(request, url)) return addressChanged(current);
+        return Response.redirect(current, 308);
+      }
+      routed = new URL(current);
+    }
+    const routedHost = local
+      ? (fromLocalHost(routed.hostname) ?? routed.hostname)
+      : routed.hostname;
+    const target = route(routedHost, routed.pathname);
     // Any other name on the platform's domain is nothing: the platform's not-found page.
     if (target === null && platformLabel(host) !== null) {
       return nothingHere(request, url, local, "Nothing is here.");
@@ -461,7 +533,10 @@ export default {
     if (insecure) return insecure;
 
     let { team } = target;
-    const isApiCall = url.pathname === "/api" || url.pathname.startsWith("/api/");
+    // The path the app sees: its own (/requests, /api/requests), without its path on the team's
+    // address (/orders).
+    const path = target.rest;
+    const isApi = path === "/api" || path.startsWith("/api/");
     let apps: OnApps = "all";
     if (team !== null) {
       const lookup = (id: string) => teamApps(id, () => loadTeamApps(env, id));
@@ -470,7 +545,7 @@ export default {
         found = await lookup(team);
         // A team that moved: its pages go to its new address, its API calls on to it.
         if (found !== null && typeof found === "object" && "movedTo" in found) {
-          if (!isApiCall) return movedPage(url, team, found.movedTo);
+          if (!isApi) return movedPage(routed, found.movedTo, local);
           team = found.movedTo;
           found = await lookup(team);
         }
@@ -483,28 +558,33 @@ export default {
       }
       // While it's moving only the platform's own API answers (the page that started the move).
       if (found === "moving") {
-        const platformCall =
-          target.app === "platform" || url.pathname.startsWith("/api/~platform/");
-        if (!platformCall) return moving(request);
+        if (target.app !== "platform") return moving(request);
         apps = "all";
       } else apps = found;
     }
+    const home = homeOf(routed, team, local);
     // Edge has no pages (docs/roadmap/edge.md): its address is only for boxes' API calls, and its
-    // Boxes page is in the team's home's admin.
-    if (target.app === "edge" && !isApiCall) {
-      return Response.redirect(`${homeOf(url, local)}/admin/boxes`, 302);
+    // Boxes page is in the team's home's admin. The platform has no pages on a team's address.
+    if (!isApi && target.app === "edge") return Response.redirect(`${home}/admin/boxes`, 302);
+    if (!isApi && target.app === "platform" && team !== null) {
+      return Response.redirect(`${home}/`, 302);
     }
-    if (!appEnabled(apps, target.app)) return notEnabled(request, target.app, homeOf(url, local));
+    if (!appEnabled(apps, target.app)) return notEnabled(request, target.app, home);
 
-    const isApi = isApiCall;
+    // The request as the app's worker sees it: its own path (production; in dev, pages keep the
+    // whole path, which the app's Vite server is set up for).
+    const forward = new URL(routed);
+    forward.pathname = path;
     // An installed app's icons, in the team's color (./icons.ts).
     if (team !== null && !isApi) {
-      const original = (path: string) => {
-        const file = new URL(path, url);
-        const plain = new Request(file.toString(), { headers: { [IDENTITY_HEADERS.team]: team } });
-        return local ? devPage(plain, file, target.app) : env[BINDINGS[target.app]].fetch(plain);
+      const original = (file: string) => {
+        const fileUrl = new URL(local ? `${target.prefix}${file}` : file, routed);
+        const plain = new Request(fileUrl.toString(), {
+          headers: { [IDENTITY_HEADERS.team]: team },
+        });
+        return local ? devPage(plain, fileUrl, target.app) : env[BINDINGS[target.app]].fetch(plain);
       };
-      const icon = await teamIcon(request, url, team, env.G3ID, original);
+      const icon = await teamIcon(request, forward, target.prefix, team, env.G3ID, original);
       if (icon) return icon;
     }
     const headers = new Headers(request.headers);
@@ -540,25 +620,28 @@ export default {
       }
     }
 
-    // Local dev: pages come from the app's Vite dev server (workers only serve them in production).
-    if (local && !isApi) return devPage(request, url, target.app);
-
-    let app: Worker = target.app;
-    const other = url.pathname.match(/^\/api\/~([A-Za-z]+)(\/.*)?$/);
-    if (other) {
-      if (!(other[1] in BINDINGS)) return json(404, "No such app.");
-      app = other[1] as Worker;
-      if (!appEnabled(apps, app)) return notEnabled(request, app, homeOf(url, local));
-      url.pathname = `/api${other[2] ?? "/"}`;
+    // Local dev: pages come from the app's Vite dev server (workers only serve them in production),
+    // which serves an app only under its path with a slash (/orders/): /orders goes there.
+    if (local && !isApi && target.prefix && routed.pathname === target.prefix) {
+      return Response.redirect(`${routed.origin}${target.prefix}/${routed.search}`, 302);
     }
-    if (url.pathname === "/api/internal" || url.pathname.startsWith("/api/internal/")) {
+    if (local && !isApi) return devPage(request, routed, target.app);
+
+    if (path === "/api/internal" || path.startsWith("/api/internal/")) {
       return json(404, "Not found.");
     }
     if (isApi && team === demoTeamId) {
-      const path = url.pathname.slice("/api".length) || "/";
-      const refused = await checkDemoRequest(request, env, app, path, url.searchParams);
+      const refused = await checkDemoRequest(
+        request,
+        env,
+        target.app,
+        path.slice("/api".length) || "/",
+        url.searchParams,
+      );
       if (refused) return refused;
     }
-    return env[BINDINGS[app]].fetch(new Request(url.toString(), new Request(request, { headers })));
+    return env[BINDINGS[target.app]].fetch(
+      new Request(forward.toString(), new Request(request, { headers })),
+    );
   },
 };

@@ -4,7 +4,7 @@ import { existsSync, readFileSync, readdirSync } from "node:fs";
 import { basename, join } from "node:path";
 import type { Plugin } from "vite";
 import { type HelpPages, docsFrontMatter, pagePaths } from "./help.ts";
-import { type AppName, apiPath } from "./index.ts";
+import { type AppName, apiPath, appSlug } from "./index.ts";
 
 /** Each app's worker in .dev-ports.json (Portal has none), and the platform's. */
 const DEV_WORKERS: Partial<Record<AppName | "platform", string>> = {
@@ -70,14 +70,15 @@ function lastPullRequest(root: string): { number: string; url: string } | null {
  * Brings site.ts into an app's build. Nothing team-specific is built in (roadmap 2.10): a page
  * learns its team from its address and its names from the team's appearance settings at runtime,
  * so one build serves every team. This:
- * - sets `productionEnv` (e.g. VITE_API_BASE_URL: apiUrl("orders")) for production builds, so the
- *   URLs come from site.ts instead of a .env.production file. .env.development still applies in
- *   dev, and a real environment variable still wins;
+ * - serves the app at its path on the team's address (`base`: /orders/; Portal at /), and sets
+ *   `import.meta.env.VITE_API_BASE_URL` to its API there (`apiPath(app)`: /orders/api), in dev
+ *   and in builds. A page's router takes `import.meta.env.BASE_URL` as its basename;
+ * - sets `productionEnv` for production builds (a real environment variable still wins);
  * - defines the app's version (its package.json) and the platform version (the repo root's) for
  *   `@g3/site-config/versions`;
  * - defines the pages its docs are about (`readHelpPages`), for the bar's "Need help?" (`helpUrl`);
- * - in dev, proxies `apiPath(app)` (/api/~<app>) to each app's local worker, as the gateway does in
- *   production;
+ * - in dev, proxies every app's `apiPath` (/<app>/api, and the platform's /platform/api) to its
+ *   local worker, as the gateway does in production;
  * - in dev, points site-config's addresses (`appUrl`, `teamAppUrl`, `allAppsUrl`, ...) at the
  *   local dev gateway (`localGateway`), so links stay on your machine;
  * - with GEARBOX_STAGING=1 (each worker's [env.staging.build]), makes a staging build: its
@@ -137,6 +138,9 @@ export function siteConfig(
     },
     config(config, { mode }) {
       const appDir = config.root ?? process.cwd();
+      const { app } = options;
+      const slug = app ? appSlug(app) : null;
+      if (app) config.base ??= slug ? `/${slug}/` : "/";
       const readVersion = (dir: string) =>
         (JSON.parse(readFileSync(join(dir, "package.json"), "utf8")) as { version: string })
           .version;
@@ -144,6 +148,7 @@ export function siteConfig(
         __G3_APP_VERSION__: JSON.stringify(readVersion(appDir)),
         __G3_PLATFORM_VERSION__: JSON.stringify(readVersion(join(import.meta.dirname, "../../.."))),
         __G3_HELP__: JSON.stringify(readHelpPages(appDir)),
+        ...(app ? { "import.meta.env.VITE_API_BASE_URL": JSON.stringify(apiPath(app)) } : {}),
       };
       if (mode !== "production") {
         const ports = devPorts();
@@ -161,7 +166,7 @@ export function siteConfig(
             ];
           }),
         );
-        // Ahead of the app's own /api proxy, which would otherwise match first.
+        // Ahead of any /api proxy of the app's own (the platform's), which would match first.
         config.server ??= {};
         config.server.proxy = { ...proxies, ...config.server.proxy };
         return { define };

@@ -199,7 +199,7 @@ describe("signing in with Discord", () => {
     const newcomer = snowflake("5");
     const res = await signIn(team, newcomer);
     const location = new URL(res.headers.get("Location") ?? "");
-    expect(location.pathname).toBe("/signup/name");
+    expect(location.pathname).toBe("/id/signup/name");
     expect(cookieFrom(res)).toBeNull();
     const user = await createDb(testEnv.DB)
       .select({
@@ -259,7 +259,7 @@ describe("signing in with Discord", () => {
     const newcomer = snowflake("5");
     await signIn(team, newcomer);
     const again = new URL((await signIn(team, newcomer)).headers.get("Location") ?? "");
-    expect(again.pathname).toBe("/signup/name");
+    expect(again.pathname).toBe("/id/signup/name");
     // Only on the team's own address.
     const token = again.searchParams.get("token") ?? "";
     const elsewhere = await g3id(`/auth/signup/name?token=${token}`, {

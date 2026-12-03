@@ -45,7 +45,7 @@ export function App() {
   return (
     <BatteryCacheProvider>
       <FullscreenProvider>
-        <BrowserRouter>
+        <BrowserRouter basename={import.meta.env.BASE_URL}>
           <AppContent />
         </BrowserRouter>
       </FullscreenProvider>

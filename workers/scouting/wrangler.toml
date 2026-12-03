@@ -64,7 +64,7 @@ bucket_name = "g3-scouting"
 
 
 [env.production.vars]
-FRONTEND_URL = "https://1648-scouting.frcgearbox.com"
+FRONTEND_URL = "https://1648.frcgearbox.com/scouting"
 LOCAL_AUTH_BYPASS = "false"
 
 # The app's page, served by this worker in production; only /api/* runs the worker code, and
@@ -108,7 +108,7 @@ binding = "FIELD_MAPS"
 bucket_name = "g3-scouting-staging"
 
 [env.staging.vars]
-FRONTEND_URL = "https://1648-scouting-dev.g3robotics.com"
+FRONTEND_URL = "https://1648-dev.g3robotics.com/scouting"
 LOCAL_AUTH_BYPASS = "false"
 
 [env.staging.build]

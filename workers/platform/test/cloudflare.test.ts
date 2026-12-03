@@ -48,7 +48,7 @@ describe("the Cloudflare page", () => {
   });
 
   it("is refused to an operator's cookie from any page but the console's", async () => {
-    expect((await call(operator, `https://1234-orders.${site.platformDomain}`)).status).toBe(403);
+    expect((await call(operator, `https://orders-1234.${site.platformDomain}`)).status).toBe(403);
     expect((await call(operator, `https://admin.${site.domain}`)).status).toBe(403);
     // A same-origin read sends no Origin.
     expect((await call(operator, null)).status).toBe(200);

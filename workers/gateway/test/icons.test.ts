@@ -39,11 +39,11 @@ describe("recoloring", () => {
 
 describe("installed apps' icons", () => {
   it("names the team's color on the manifest's icons and draws them in it", async () => {
-    const res = await gateway(`${team("4242-orders")}/manifest.webmanifest`);
+    const res = await gateway(`${team("4242")}/orders/manifest.webmanifest`);
     const manifest = (await res.json()) as { icons: { src: string }[] };
-    expect(manifest.icons.map((icon) => icon.src)).toContain("/icon-192.png?v=1f6feb");
+    expect(manifest.icons.map((icon) => icon.src)).toContain("icon-192.png?v=1f6feb");
 
-    const icon = await gateway(`${team("4242-orders")}/icon-192.png?v=1f6feb`);
+    const icon = await gateway(`${team("4242")}/orders/icon-192.png?v=1f6feb`);
     expect(icon.headers.get("Content-Type")).toBe("image/png");
     const decoded = await decodePng(new Uint8Array(await icon.arrayBuffer()));
     const colors = new Set<string>();
@@ -55,8 +55,8 @@ describe("installed apps' icons", () => {
   });
 
   it("leaves them as they are for a team on the built-in color", async () => {
-    const res = await gateway(`${team(`${site.team.number}-orders`)}/manifest.webmanifest`);
+    const res = await gateway(`${team(`${site.team.number}`)}/orders/manifest.webmanifest`);
     const manifest = (await res.json()) as { icons: { src: string }[] };
-    expect(manifest.icons.map((icon) => icon.src)).toContain("/icon-192.png");
+    expect(manifest.icons.map((icon) => icon.src)).toContain("icon-192.png");
   });
 });

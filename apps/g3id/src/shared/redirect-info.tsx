@@ -1,27 +1,20 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { DEV_DOMAIN, TEAM_HOST_APPS, platformLabel, portalAppLabels } from "@g3/site-config";
+import { portalAppLabels, teamAddressOf } from "@g3/site-config";
 import { useTeamNames } from "@g3/ui";
 import { useSearchParams } from "react-router-dom";
 
 /**
- * The app someone is signing in to, from the address they'll go back to: `<number>-<app>.<domain>`
- * ("Skill Tree" from `skill-tree`), or the team's home, `<number>.<domain>` ("Portal").
+ * The app someone is signing in to, from the address they'll go back to: `<number>.<domain>/<app>`
+ * ("Skill Tree" from `/skill-tree`), or the team's home, `<number>.<domain>` ("Portal").
  */
 function appNameOf(redirect: string): string | null {
   try {
     // On the platform's domain, or the dev gateway's (like teamOfHost).
-    const { hostname } = new URL(redirect);
-    const label = hostname.endsWith(`.${DEV_DOMAIN}`)
-      ? hostname.slice(0, -DEV_DOMAIN.length - 1)
-      : platformLabel(hostname);
-    const app = label?.match(/^\d+(?:-(.+))?$/);
-    if (!app) return null;
-    if (!app[1]) return "Portal";
-    const key = (Object.keys(TEAM_HOST_APPS) as (keyof typeof TEAM_HOST_APPS)[]).find(
-      (name) => TEAM_HOST_APPS[name] === app[1],
-    );
-    return key && key in portalAppLabels
-      ? portalAppLabels[key as keyof typeof portalAppLabels]
+    const address = teamAddressOf(redirect);
+    if (!address) return null;
+    if (address.app === "portal") return "Portal";
+    return address.app in portalAppLabels
+      ? portalAppLabels[address.app as keyof typeof portalAppLabels]
       : null;
   } catch {
     return null;

@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { appOfPath } from "@g3/site-config";
+
 /** Ordinary API data stays small; multipart and binary uploads have their own route limits. */
 export const MAX_API_BODY_BYTES = 2 * 1024 * 1024;
 
@@ -19,7 +21,8 @@ export async function limitRequestBody(request: Request): Promise<Request | Resp
   } catch {
     // Malformed paths keep the ordinary request limit.
   }
-  path = path.replace(/^\/api\/~[A-Za-z]+(?=\/|$)/, "/api");
+  // The path the app sees (/pit/api/x → /api/x; an old address's /api/~pit/x the same).
+  path = appOfPath(path).rest.replace(/^\/api\/~[A-Za-z]+(?=\/|$)/, "/api");
   // Exempt actual file routes, never a caller's Content-Type: JSON handlers parse regardless
   // of that header, so using it alone would let a client bypass the limit.
   if (

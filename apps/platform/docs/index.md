@@ -11,7 +11,7 @@ These docs are for the people who look after a team's apps: usually a mentor or 
 ## How a team's apps fit together
 
 - **Your team's home** is `<number>.frcgearbox.com` for an FRC team (team 1648's is `1648.frcgearbox.com`) and `ftc<number>.frcgearbox.com` for an FTC team. It's called Portal: a tile for each app the team has on, and, for admins, the team's admin pages.
-- **Each app** is at `<number>-<app>.frcgearbox.com`, for example `1648-orders.frcgearbox.com`, or `ftc<number>-<app>.frcgearbox.com` for an FTC team.
+- **Each app** is on your team's address, after it: `<number>.frcgearbox.com/<app>`, for example `1648.frcgearbox.com/orders`, or `ftc<number>.frcgearbox.com/<app>` for an FTC team.
 - **Sign-in** is through your team's chat, Slack or Discord, plus any other ways your admins allow (Google, GitHub, Steam). One sign-in covers every app.
 - **Your team's chat** is also where Gearbox sends messages: an order approved, a release posted, a schedule reminder.
 

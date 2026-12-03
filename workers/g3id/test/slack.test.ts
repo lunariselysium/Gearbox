@@ -446,11 +446,11 @@ describe("signing a team up", () => {
 describe("the session cookie", () => {
   it("is set for the domain the request came in on", () => {
     expect(sessionCookieOptions(`https://g3id.${site.domain}/api/auth/x`).domain).toBe(site.domain);
-    expect(sessionCookieOptions(`https://9999-id.${site.platformDomain}/api/x`).domain).toBe(
+    expect(sessionCookieOptions(`https://9999.${site.platformDomain}/id/api/x`).domain).toBe(
       site.platformDomain,
     );
     // Local dev: the gateway's addresses share gearbox.localhost (browsers won't share "localhost").
-    expect(sessionCookieOptions("http://1648-id.gearbox.localhost:8796/api/x").domain).toBe(
+    expect(sessionCookieOptions("http://1648.gearbox.localhost:8796/id/api/x").domain).toBe(
       "gearbox.localhost",
     );
   });

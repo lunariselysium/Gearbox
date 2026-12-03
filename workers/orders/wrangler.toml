@@ -25,7 +25,7 @@ database_id = "00000000-0000-0000-0000-000000000004"
 migrations_dir = "src/db/migrations"
 
 # Links to a team's pages (Slack messages, Share-A-Cart's sign-in callback) are its own
-# <number>-orders address; in dev they go through the local gateway (pnpm dev runs it). Approval
+# orders-<number> address; in dev they go through the local gateway (pnpm dev runs it). Approval
 # DMs go out on the team's own Slack, through G3ID, so this worker has no Slack token.
 # Secret: SECRETS_KEY encrypts each team's Share-A-Cart tokens in D1 (`openssl rand -base64 32`;
 # .dev.vars locally, `wrangler secret put` in prod).

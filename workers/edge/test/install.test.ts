@@ -59,7 +59,7 @@ describe("the install script", () => {
     expect(script).toContain(`CODE=${code}\n`);
     expect(script).toContain("VERSION=9.9.9\n");
     expect(script).toContain(`[arm64]=${SHA}`);
-    expect(script).toMatch(/^API=https?:\/\/\S+-edge\S*\/api$/m);
+    expect(script).toMatch(/^API=https?:\/\/[^/\s]+\/edge\/api$/m);
     expect(script.trimEnd().endsWith('main "$@"')).toBe(true);
     // Still good for pairing afterwards.
     expect((await trade(teamId, code)).name).toBe("Laser");

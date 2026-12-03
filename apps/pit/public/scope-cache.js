@@ -11,29 +11,31 @@
 // reads this cache to show which logs are on the device, and lets go of logs Pit no longer has.
 // Its Logs page saves logs ahead (X-Gearbox-Save): kept, and answered 204 with no body.
 //
-// And AdvantageScope itself (its page, scripts and WebAssembly under /scope/), with the team's
+// And AdvantageScope itself (its page, scripts and WebAssembly under Pit's /scope/), with the team's
 // settings and the list of logs it starts from: from the network while there is one, a copy
 // kept each time, which is used without a connection. So it opens offline once it has been
 // opened online.
 
+/** Pit's path on the team's address ("/pit"): this script is at its root. */
+const BASE = new URL("./", self.location.href).pathname.replace(/\/$/, "");
 const SCOPE_CACHE = "scope-assets";
 const VERSION = "X-Gearbox-Version";
 /** Each asset index, and where its files are. */
 const INDEXES = [
-  { index: "/scope/bundledAssets/index.json", files: "/scope/bundledAssets/" },
-  { index: "/api/scope/assets", files: "/api/scope/assets/" },
+  { index: `${BASE}/scope/bundledAssets/index.json`, files: `${BASE}/scope/bundledAssets/` },
+  { index: `${BASE}/api/scope/assets`, files: `${BASE}/api/scope/assets/` },
 ];
 const LOG_CACHE = "scope-logs";
-const LOG_FILES = "/api/scope/logs/";
+const LOG_FILES = `${BASE}/api/scope/logs/`;
 /** How long a kept log waits for Pit to say it's still the log, before it's used anyway. */
 const LOG_CHECK_MS = 4000;
 const APP_CACHE = "scope-app";
 /** Pit's answers AdvantageScope starts from, kept for offline like its own files. */
-const APP_ANSWERS = ["/api/scope/settings", "/api/scope/logs"];
+const APP_ANSWERS = [`${BASE}/api/scope/settings`, `${BASE}/api/scope/logs`];
 const isApp = (path) =>
   APP_ANSWERS.includes(path) ||
-  path === "/scope" ||
-  (path.startsWith("/scope/") && !path.startsWith("/scope/bundledAssets/"));
+  path === `${BASE}/scope` ||
+  (path.startsWith(`${BASE}/scope/`) && !path.startsWith(`${BASE}/scope/bundledAssets/`));
 /** Each index as last read, by its path. */
 const versions = new Map();
 

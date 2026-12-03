@@ -24,7 +24,7 @@ body:
     attributes:
       label: Page
       description: The page's address, without anything after a ?.
-      placeholder: https://1648-orders.frcgearbox.com/requests
+      placeholder: https://1648.frcgearbox.com/orders/requests
   - type: input
     id: app-version
     attributes:

@@ -167,7 +167,7 @@ function AnnouncementBanner() {
 /** The team's avatar (Team Appearance); G3's own on the site team's pages, otherwise none. */
 function TeamLogo({ size = 20, className = "" }: { size?: number; className?: string }) {
   const avatar = usePageTeamAvatar();
-  const src = avatar || (pageTeamId === teamKey ? "/g3.png" : "");
+  const src = avatar || (pageTeamId === teamKey ? `${import.meta.env.BASE_URL}g3.png` : "");
   if (!src) return null;
   return (
     <img
@@ -731,7 +731,7 @@ function LegacyMapCanvas({
   }
 
   const useRebuiltField = useCallback(async () => {
-    const response = await fetch("/field-2026.svg");
+    const response = await fetch(`${import.meta.env.BASE_URL}field-2026.svg`);
     if (!response.ok) throw new Error("Could not load the REBUILT field.");
     const field = await response.blob();
     await saveFieldMapPreset(field);
@@ -1808,7 +1808,7 @@ function AutoRouteDrawing({ onChange }: { onChange: (file: File | null) => void 
       render(strokesRef.current);
       setFieldReady(true);
     };
-    field.src = "/field-2026.svg";
+    field.src = `${import.meta.env.BASE_URL}field-2026.svg`;
     return () => {
       field.onload = null;
     };
@@ -1942,7 +1942,13 @@ function TrajectoryPreview({ trajectory }: { trajectory: ParsedTrajectory }) {
         role="img"
         aria-label={`${trajectory.format} route preview`}
       >
-        <image href="/field-2026.svg" x="-0.5" y="-0.5" width="17.541" height="9.0692" />
+        <image
+          href={`${import.meta.env.BASE_URL}field-2026.svg`}
+          x="-0.5"
+          y="-0.5"
+          width="17.541"
+          height="9.0692"
+        />
         <polyline
           className="trajectory-path-outline"
           points={trajectory.points.map((point) => `${point.x},${flipY(point.y)}`).join(" ")}
@@ -2318,7 +2324,7 @@ export function App() {
       <AppNavBar
         title={names.wordmark("Scouting")}
         version={versionLabel("Scouting")}
-        icon="/favicon.svg"
+        icon={`${import.meta.env.BASE_URL}favicon.svg`}
         homeHref="/"
         link={linkWith(Link)}
         items={nav.map(({ id, label }) => ({

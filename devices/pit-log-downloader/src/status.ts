@@ -41,7 +41,7 @@ export type LogStatus = {
 export type GearboxStatus = {
   /**
    * The Pit it's set to pair with when that isn't the team's usual address (PIT_URL, or the dev
-   * gateway's "http://<team>-pit.gearbox.localhost:8796" with --dev); null for the usual one.
+   * gateway's "http://<team>.gearbox.localhost:8796/pit" with --dev); null for the usual one.
    */
   pitUrl: string | null;
   /** The Pit it pairs with unless an address is typed, with "<team>" for the team number. */

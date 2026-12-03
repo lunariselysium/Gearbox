@@ -25,7 +25,7 @@ const send = (user: TestUser, body: Record<string, unknown> = {}) =>
     body: {
       kind: "problem",
       message: "The Approve button does nothing on my phone.",
-      page: "https://1648-orders.frcgearbox.com/approvals?search=Jordan#row",
+      page: "https://1648.frcgearbox.com/orders/approvals?search=Jordan#row",
       version: "Orders 1.4.0 · platform 2026.10.4",
       ...body,
     },
@@ -100,7 +100,7 @@ describe("reporting a problem", () => {
     expect(issue.body).not.toContain("> Ping");
     // Laid out like an issue made with the repository's Problem form.
     expect(issue.body).toContain(
-      "### App\n\nOrders\n\n### Page\n\nhttps://1648-orders.frcgearbox.com/approvals\n",
+      "### App\n\nOrders\n\n### Page\n\nhttps://1648.frcgearbox.com/orders/approvals\n",
     );
     expect(issue.body).not.toContain("Jordan");
     expect(issue.body).toContain("### App version\n\n1.4.0\n\n### Platform version\n\n2026.10.4\n");
@@ -361,10 +361,11 @@ describe("the hourly check", () => {
 describe("appOfPage", () => {
   it("reads the app from a team's address", () => {
     const of = (url: string) => appOfPage(new URL(url));
-    expect(of("https://1648-orders.frcgearbox.com/x")).toBe("orders");
-    expect(of("https://1648-skill-tree.frcgearbox.com/")).toBe("skillTree");
+    expect(of("https://1648.frcgearbox.com/orders/x")).toBe("orders");
+    expect(of("https://1648.frcgearbox.com/skill-tree")).toBe("skillTree");
     expect(of("https://1648.frcgearbox.com/admin")).toBe("portal");
-    expect(of("http://254-pit.gearbox.localhost:8796/")).toBe("pit");
+    expect(of("http://254.gearbox.localhost:8796/pit/")).toBe("pit");
+    expect(of("https://1648.frcgearbox.com/platform/api/x")).toBe("portal");
     expect(of("https://example.com/")).toBeNull();
   });
 });

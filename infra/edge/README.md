@@ -65,7 +65,7 @@ SSH and `sudo` may each ask for the Pi's password. Copying the folder doesn't ch
 
 A box that only runs the agent (not the shop's router) needs none of this: **Add a box** on the Boxes page (your team home's Admin, once Edge boxes are on in Integrations) gives one command that installs and pairs it. The rest of this guide is for the shop router box.
 
-On the very first install, `install-agent.sh` creates `/etc/g3-edge/agent.env` and stops. Pair the box: an admin chooses **Add a box** on the Boxes page (the team home's Admin), which shows a command with a one-time code (`sudo /opt/g3-edge/current/g3-edge-agent pair https://<number>-edge.frcgearbox.com/api ABCD-EFGH`). Run it on the box: it writes the box's own key and the team's Edge address into `agent.env`. Then run the same install command again. A new box runs nothing until it's chosen for services on Network's Admin page (for the shop router box: Network, and whichever others it runs). Set the box's time zone to the shop's (`sudo timedatectl set-timezone America/New_York`, or wherever the shop is): the team's days, billing cycles and "until midnight" exceptions are counted in it.
+On the very first install, `install-agent.sh` creates `/etc/g3-edge/agent.env` and stops. Pair the box: an admin chooses **Add a box** on the Boxes page (the team home's Admin), which shows a command with a one-time code (`sudo /opt/g3-edge/current/g3-edge-agent pair https://edge-<number>.frcgearbox.com/api ABCD-EFGH`). Run it on the box: it writes the box's own key and the team's Edge address into `agent.env`. Then run the same install command again. A new box runs nothing until it's chosen for services on Network's Admin page (for the shop router box: Network, and whichever others it runs). Set the box's time zone to the shop's (`sudo timedatectl set-timezone America/New_York`, or wherever the shop is): the team's days, billing cycles and "until midnight" exceptions are counted in it.
 
 **Check it** (same command on every OS):
 
@@ -81,7 +81,7 @@ Agents before 0.5.0 were reached through a Cloudflare Tunnel (`edge-agent.g3robo
 
 1. On the box, check the agent's worker address is the current one, then remove `cloudflared`:
    ```bash
-   ssh -t g3@192.168.50.1 'sudo grep EDGE_WORKER_URL /etc/g3-edge/agent.env'   # https://1648-edge.frcgearbox.com/api
+   ssh -t g3@192.168.50.1 'sudo grep EDGE_WORKER_URL /etc/g3-edge/agent.env'   # https://1648.frcgearbox.com/edge/api
    ssh -t g3@192.168.50.1 'sudo cloudflared service uninstall; sudo apt remove -y cloudflared'
    ```
 2. In the Cloudflare dashboard, **Zero Trust → Networks → Tunnels**: delete the box's tunnel (and with it the `edge-agent.g3robotics.com` public hostname). Then check **DNS** for `g3robotics.com` and delete the `edge-agent` CNAME if it's still there.

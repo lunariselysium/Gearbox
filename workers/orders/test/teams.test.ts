@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { env } from "cloudflare:test";
+import { teamHostLabel } from "@g3/site-config";
 import { newTeamId, student, teamUsers } from "@g3/testing/users";
 import { call, callAs, jsonAs } from "@g3/testing/worker";
 import { describe, expect, it } from "vitest";
@@ -284,7 +285,8 @@ describe("approval messages", () => {
     const [dm] = await sent();
     expect(dm.userIds).toEqual([requester.id]);
     expect(dm.text).toContain("Hex bearing");
-    expect(dm.text).toContain(`${team.teamId.replace("frc", "")}-orders.`);
+    // A link to the request on the requester's own team's address.
+    expect(dm.text).toMatch(new RegExp(`//${teamHostLabel(team.teamId)}\\.[^/]+/orders/requests/`));
   });
 });
 

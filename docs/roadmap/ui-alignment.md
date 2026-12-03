@@ -149,7 +149,7 @@ What step 1 did for four apps, as a recipe for the rest:
 5. Sweep for the team's color used to mean a problem (`text-primary-700`, `bg-primary-50` with `border-primary-200` around an error) and make it red. Leave it where it means "selected" or is a link.
 6. Delete what the app no longer uses.
 
-Then check: `pnpm biome check --write`, `pnpm --filter @g3/<app> typecheck`, `pnpm --filter @g3/<app> build`, and look at the pages in both themes through the dev gateway (`pnpm dev`, then `http://1648-<app>.gearbox.localhost:8796`). Step 1 was checked by type-check, lint and build only; nobody looked at it in a browser before it was opened for review. Step 5's pages were looked at in a local browser with made-up answers standing in for the worker (so without signing in), in both themes and at a phone's width.
+Then check: `pnpm biome check --write`, `pnpm --filter @g3/<app> typecheck`, `pnpm --filter @g3/<app> build`, and look at the pages in both themes through the dev gateway (`pnpm dev`, then `http://1648.gearbox.localhost:8796/<app>`). Step 1 was checked by type-check, lint and build only; nobody looked at it in a browser before it was opened for review. Step 5's pages were looked at in a local browser with made-up answers standing in for the worker (so without signing in), in both themes and at a phone's width.
 
 ## Steps
 

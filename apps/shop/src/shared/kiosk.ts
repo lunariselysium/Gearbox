@@ -22,7 +22,7 @@ export function isKioskDevice(): boolean {
 
 /** Send this device to the g3id kiosk flow (activate → PIN pad), returning here after. */
 export function redirectToKioskLogin(): void {
-  const redirect = encodeURIComponent(window.location.origin);
+  const redirect = encodeURIComponent(`${window.location.origin}${import.meta.env.BASE_URL}`);
   window.location.href = `${g3idUrl()}/kiosk/login?redirect=${redirect}`;
 }
 
@@ -45,7 +45,7 @@ export async function exitKioskMode(): Promise<void> {
   } catch {
     // Ignore — we're leaving anyway.
   }
-  redirectToSignIn(window.location.origin);
+  redirectToSignIn(`${window.location.origin}${import.meta.env.BASE_URL}`);
 }
 
 /** Log the current user out of the kiosk and pull the PIN pad back up. */

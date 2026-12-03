@@ -51,7 +51,7 @@ export default function App() {
   }
 
   return (
-    <BrowserRouter>
+    <BrowserRouter basename={import.meta.env.BASE_URL}>
       <Routes>
         {/* The QR code displays: full screen, with no bar. */}
         {Object.entries(KIOSKS).map(([path, types]) => (

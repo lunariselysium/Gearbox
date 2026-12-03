@@ -7,10 +7,7 @@ import { VitePWA } from "vite-plugin-pwa";
 
 export default defineConfig({
   plugins: [
-    siteConfig({
-      app: "shop",
-      productionEnv: { VITE_API_BASE_URL: "/api" },
-    }),
+    siteConfig({ app: "shop" }),
 
     react(),
     tailwindcss(),
@@ -25,8 +22,10 @@ export default defineConfig({
         theme_color: "#111827",
         background_color: "#030712",
         display: "standalone",
-        scope: "/",
-        start_url: "/",
+        // Its own installed app, apart from the team's other apps on the same address.
+        id: "/shop/",
+        scope: "/shop/",
+        start_url: "/shop/",
         lang: "en",
         icons: [
           {
@@ -54,15 +53,15 @@ export default defineConfig({
         globPatterns: ["**/*.{js,css,html,ico,png,svg,woff2}"],
         // A link to the API (a drawing, a file download) is a page load too: it must reach the
         // worker, not get the app's page like every other address does.
-        navigateFallbackDenylist: [/^\/api\//],
+        navigateFallbackDenylist: [/^\/shop\/api\//],
         runtimeCaching: [
           {
-            // Dev: same-origin /api/* via Vite proxy
-            // Prod: the same, the API is at /api on the app's own address
-            urlPattern: ({ url }) => url.pathname.startsWith("/api/"),
+            // Shop's API, /shop/api/* (through Vite's proxy in dev).
+            urlPattern: ({ url }) => url.pathname.startsWith("/shop/api/"),
             handler: "NetworkFirst",
             options: {
-              cacheName: "api-cache",
+              // Every app on the team's address shares its caches: named for the app.
+              cacheName: "shop-api-cache",
               networkTimeoutSeconds: 10,
               expiration: {
                 maxEntries: 200,
@@ -81,11 +80,5 @@ export default defineConfig({
     port: 5174,
     strictPort: true,
     allowedHosts: [".grayjn.com"],
-    proxy: {
-      "/api": {
-        target: "http://localhost:8788",
-        rewrite: (path) => path.replace(/^\/api/, ""),
-      },
-    },
   },
 });

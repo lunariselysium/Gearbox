@@ -322,7 +322,7 @@ export function PartDetailPage() {
                         return (
                           <a
                             key={inst.id}
-                            href={`/board?instance=${inst.id}`}
+                            href={`${import.meta.env.BASE_URL}board?instance=${inst.id}`}
                             className="bg-page border border-secondary-200 rounded p-2 hover:border-secondary-400 hover:bg-inset transition-colors cursor-pointer"
                           >
                             <p className="text-xs font-medium text-secondary-900">

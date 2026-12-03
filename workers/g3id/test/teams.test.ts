@@ -182,7 +182,7 @@ describe("signing in to a team", () => {
     const res = await asTeam(otherTeam, "/auth/slack/initiate?redirect=https://evil.example/");
     expect(res.headers.get("Location")).toMatch(
       new RegExp(
-        `^https://${number}-id\\.${site.platformDomain.replace(".", "\\.")}/login/slack\\?`,
+        `^https://${number}\\.${site.platformDomain.replace(".", "\\.")}/id/login/slack\\?`,
       ),
     );
     const token = new URL(res.headers.get("Location") as string).searchParams.get("token");
@@ -196,7 +196,7 @@ describe("signing in to a team", () => {
 
   it("keeps the team and return address in a provider sign-in's state", async () => {
     const otherTeam = await createTeam();
-    const back = `https://${otherTeam.slice(3)}-orders.${site.platformDomain}/`;
+    const back = `https://${otherTeam.slice(3)}.${site.platformDomain}/orders/`;
     const res = await asTeam(otherTeam, `/auth/google?redirect=${encodeURIComponent(back)}`);
     const google = new URL(res.headers.get("Location") as string);
     // Back on the platform's id host, so the session cookie lands on the team's domain.
@@ -226,8 +226,8 @@ describe("signing in to a team", () => {
   it("only lets a sign-in return to its own team's pages", async () => {
     const otherTeam = await createTeam();
     const number = otherTeam.slice(3);
-    const ours = `https://${site.team.number}-orders.${site.platformDomain}/lists`;
-    const theirs = `https://${number}-orders.${site.platformDomain}/lists`;
+    const ours = `https://${site.team.number}.${site.platformDomain}/orders/lists`;
+    const theirs = `https://${number}.${site.platformDomain}/orders/lists`;
     expect(await redirectOf(otherTeam, theirs)).toBe(theirs);
     expect(await redirectOf(otherTeam, ours)).toBeNull();
     expect(await redirectOf(teamKey, ours)).toBe(ours);

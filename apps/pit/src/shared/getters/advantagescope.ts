@@ -19,7 +19,7 @@ export const advantageScopePage = (log?: { event: string; name: string }) =>
 
 /** AdvantageScope itself, on its own, opening this log file when it's given. */
 export const scopeUrl = (file?: string) =>
-  file ? `/scope/?log=${encodeURIComponent(file)}` : "/scope/";
+  `${import.meta.env.BASE_URL}scope/${file ? `?log=${encodeURIComponent(file)}` : ""}`;
 
 /** The assets the team uploaded in AdvantageScope. */
 export async function fetchScopeAssets(): Promise<{

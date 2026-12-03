@@ -8,7 +8,10 @@ import type { MatchLog } from "./getters/downloaders";
 // saves the rest ahead.
 
 const LOG_CACHE = "scope-logs";
-const LOG_PATH = "/api/scope/logs/";
+const API = import.meta.env.VITE_API_BASE_URL;
+/** AdvantageScope's own files, under Pit's path (/pit/scope/). */
+const SCOPE = `${import.meta.env.BASE_URL}scope/`;
+const LOG_PATH = `${API}/scope/logs/`;
 
 const savedPath = (log: MatchLog) => LOG_PATH + encodeURIComponent(scopeLogFile(log));
 
@@ -88,16 +91,16 @@ const readIndex = async (url: string) => {
  * keeps it (public/scope-cache.js); one it has already is checked, not downloaded again.
  */
 export async function saveAdvantageScope(progress: (done: number, of: number) => void) {
-  const appFiles = (await (await fetch("/scope/files.json")).json()) as string[];
+  const appFiles = (await (await fetch(`${SCOPE}files.json`)).json()) as string[];
   const urls = [
-    "/scope/",
-    ...appFiles.map((file) => `/scope/${encodeURI(file)}`),
-    "/api/scope/settings",
-    "/api/scope/logs",
-    ...assetFiles(await readIndex("/api/scope/assets"), "/api/scope/assets/", () => true),
+    SCOPE,
+    ...appFiles.map((file) => `${SCOPE}${encodeURI(file)}`),
+    `${API}/scope/settings`,
+    `${API}/scope/logs`,
+    ...assetFiles(await readIndex(`${API}/scope/assets`), `${API}/scope/assets/`, () => true),
     ...assetFiles(
-      await readIndex("/scope/bundledAssets/index.json"),
-      "/scope/bundledAssets/",
+      await readIndex(`${SCOPE}bundledAssets/index.json`),
+      `${SCOPE}bundledAssets/`,
       frcAsset,
     ),
   ];
