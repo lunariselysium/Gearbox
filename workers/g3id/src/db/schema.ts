@@ -113,6 +113,8 @@ export const coreUserIdentities = sqliteTable(
     provider: text("provider").notNull(),
     providerId: text("provider_id"),
     providerEmail: text("provider_email"), // email or username from provider
+    /** DingTalk org staff userid (migration 0027), cached after verifying contact_type === 0. */
+    providerOrgUserId: text("provider_org_user_id"),
     passwordHash: text("password_hash"), // Argon2 hash — implementation pending
     accessToken: text("access_token"),
     refreshToken: text("refresh_token"),
@@ -124,7 +126,7 @@ export const coreUserIdentities = sqliteTable(
   (table) => [
     check(
       "core_user_identities_provider_check",
-      sql`${table.provider} IN ('local', 'google', 'slack', 'discord', 'github', 'steam')`,
+      sql`${table.provider} IN ('local', 'google', 'slack', 'discord', 'dingtalk', 'github', 'steam')`,
     ),
     unique("core_user_identities_provider_provider_id_uniq").on(table.provider, table.providerId),
     index("core_user_identities_user_id_idx").on(table.userId),
@@ -249,6 +251,42 @@ export const discordInstallations = sqliteTable("discord_installations", {
   createdAt: integer("created_at").notNull(),
   updatedAt: integer("updated_at").notNull(),
 });
+
+/**
+ * Each team's DingTalk Enterprise Internal App connection (migration 0027). App credentials live
+ * in Worker secrets; a team connects Slack, Discord, or DingTalk, one at a time.
+ */
+export const dingtalkInstallations = sqliteTable("dingtalk_installations", {
+  teamId: text("team_id")
+    .primaryKey()
+    .references(() => teams.id),
+  corpId: text("corp_id").notNull().unique(),
+  orgName: text("org_name"),
+  installedBy: text("installed_by").references(() => coreUsers.id),
+  createdAt: integer("created_at").notNull(),
+  updatedAt: integer("updated_at").notNull(),
+});
+
+/**
+ * Named DingTalk Custom Group Robot webhooks per team (migration 0027). Webhook URLs and HMAC
+ * signing secrets are encrypted with SECRETS_KEY (`encryptSecret` in @g3/auth).
+ */
+export const dingtalkWebhooks = sqliteTable(
+  "dingtalk_webhooks",
+  {
+    id: text("id").primaryKey(),
+    teamId: text("team_id")
+      .notNull()
+      .references(() => teams.id),
+    name: text("name").notNull(),
+    webhookUrlEncrypted: text("webhook_url_encrypted").notNull(),
+    signingSecretEncrypted: text("signing_secret_encrypted").notNull(),
+    createdBy: text("created_by").references(() => coreUsers.id),
+    createdAt: integer("created_at").notNull(),
+    updatedAt: integer("updated_at").notNull(),
+  },
+  (table) => [index("dingtalk_webhooks_team_id_idx").on(table.teamId)],
+);
 
 /**
  * Codes emailed to check an address (migration 0026, lib/email-sign-in.ts): only their hash, and

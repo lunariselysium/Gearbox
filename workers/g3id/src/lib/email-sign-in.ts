@@ -32,11 +32,21 @@ export const PASSWORD_MIN = 8;
 export const PASSWORD_MAX = 200;
 const EMAIL_MAX = 254;
 
+/** Reserved RFC 2606 `.invalid` placeholder emails (e.g. DingTalk users without email). */
+export const isPlaceholderEmail = (email: string): boolean =>
+  email.trim().toLowerCase().endsWith(".invalid");
+
 /** A typed address, lowercased, or null when it isn't one. */
 export function cleanEmail(value: unknown): string | null {
   if (typeof value !== "string") return null;
   const email = value.trim().toLowerCase();
-  if (email.length > EMAIL_MAX || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) return null;
+  if (
+    email.length > EMAIL_MAX ||
+    isPlaceholderEmail(email) ||
+    !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)
+  ) {
+    return null;
+  }
   return email;
 }
 

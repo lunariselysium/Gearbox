@@ -127,8 +127,8 @@ export function useAppOn(app: string): boolean | undefined {
   return apps === "all" || apps.has(app);
 }
 
-/** The chat a team uses: Slack, Discord, or none yet. */
-export type TeamChat = "slack" | "discord" | null;
+/** The chat a team uses: Slack, Discord, DingTalk, or none yet. */
+export type TeamChat = "slack" | "discord" | "dingtalk" | null;
 
 let teamChat: Promise<TeamChat> | null = null;
 
@@ -145,7 +145,7 @@ function loadTeamChat(): Promise<TeamChat> {
 
 /**
  * The chat the page's team uses, so text can name it ("You'll get a Discord DM"): "slack",
- * "discord" or null (none). Undefined while it's being asked; `chatName` gives its name.
+ * "discord", "dingtalk" or null (none). Undefined while it's being asked; `chatName` gives its name.
  */
 export function useTeamChat(): TeamChat | undefined {
   const [value, setValue] = useState<TeamChat | undefined>(undefined);
@@ -160,4 +160,5 @@ export function useTeamChat(): TeamChat | undefined {
 }
 
 /** A chat's name in text. Slack while it isn't known, as before Discord. */
-export const chatName = (chat: TeamChat | undefined) => (chat === "discord" ? "Discord" : "Slack");
+export const chatName = (chat: TeamChat | undefined) =>
+  chat === "discord" ? "Discord" : chat === "dingtalk" ? "DingTalk" : "Slack";

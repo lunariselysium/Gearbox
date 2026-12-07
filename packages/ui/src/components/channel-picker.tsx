@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { apiPath, appUrl, site } from "@g3/site-config";
 import { useEffect, useId, useMemo, useRef, useState } from "react";
+import { useTeamChat } from "../session";
 
-// Choosing one of the team's channels by name, on its chat: Slack or Discord, whichever it uses
-// (G3ID's /admin/chat/channels, through /api/~id; admins only). Gives back the channel's ID,
-// which is what's saved. When the channels can't be listed (no chat yet, or a Slack connection
+// Choosing one of the team's channels by name, on its chat: Slack, Discord, or DingTalk, whichever
+// it uses (G3ID's /admin/chat/channels, through /api/~id; admins only). Gives back the channel's
+// ID, which is what's saved. When the channels can't be listed (no chat yet, or a Slack connection
 // from before the bot could read them), it says what to do and takes an ID typed in instead, so a
 // page still works. Styled by channel-picker.css: plain CSS, like the top bar, so it's the same in
 // every app.
@@ -17,7 +18,7 @@ export type ChannelOption = {
   canPost: boolean;
 };
 
-type Provider = "slack" | "discord";
+type Provider = "slack" | "discord" | "dingtalk";
 
 type Listing =
   | { state: "loading" }
@@ -26,6 +27,13 @@ type Listing =
 
 /** Asked once per page load and shared by every picker on the page. */
 let listing: Promise<Listing> | null = null;
+const listeners = new Set<() => void>();
+
+/** Clears the cached channel list and refreshes any mounted ChannelPickers. */
+export function invalidateChatChannels(): void {
+  listing = null;
+  for (const refresh of listeners) refresh();
+}
 
 function loadChannels(): Promise<Listing> {
   listing ??= fetch(`${apiPath("id")}/admin/chat/channels`, { credentials: "include" })
@@ -65,6 +73,7 @@ function loadChannels(): Promise<Listing> {
  * (17 to 20 digits).
  */
 const CHANNEL_ID = /^(?:[CG][A-Z0-9]{8,}|\d{17,20})$/;
+const DINGTALK_WEBHOOK_ID = /^[A-Za-z0-9_-]{1,64}$/;
 const SHOWN = 50;
 
 export function ChannelPicker({
@@ -95,9 +104,14 @@ export function ChannelPicker({
 
   useEffect(() => {
     let live = true;
-    loadChannels().then((l) => live && setList(l));
+    const refresh = () => {
+      loadChannels().then((l) => live && setList(l));
+    };
+    listeners.add(refresh);
+    refresh();
     return () => {
       live = false;
+      listeners.delete(refresh);
     };
   }, []);
 
@@ -108,9 +122,13 @@ export function ChannelPicker({
     const q = query.trim().replace(/^#/, "").toLowerCase();
     const found = q
       ? channels
-          .filter((c) => c.name.includes(q))
+          .filter((c) => c.name.toLowerCase().includes(q))
           // Names that start with what's typed first.
-          .sort((a, b) => Number(!a.name.startsWith(q)) - Number(!b.name.startsWith(q)))
+          .sort(
+            (a, b) =>
+              Number(!a.name.toLowerCase().startsWith(q)) -
+              Number(!b.name.toLowerCase().startsWith(q)),
+          )
       : channels;
     return found.slice(0, SHOWN);
   }, [channels, query]);
@@ -172,6 +190,9 @@ export function ChannelPicker({
     );
   }
 
+  const isDingTalk = list.state === "ready" && list.provider === "dingtalk";
+  const integrations = `${appUrl("portal")}/admin/integrations`;
+
   return (
     <div className="g3-channel-picker">
       <div className="g3-channel-search">
@@ -188,7 +209,13 @@ export function ChannelPicker({
           aria-activedescendant={open && matches[active] ? `${listId}-${active}` : undefined}
           autoComplete="off"
           disabled={disabled || list.state === "loading"}
-          placeholder={list.state === "loading" ? "Loading channels…" : "Search channels"}
+          placeholder={
+            list.state === "loading"
+              ? "Loading channels…"
+              : isDingTalk
+                ? "Search webhooks"
+                : "Search channels"
+          }
           value={query}
           onChange={(e) => {
             setQuery(e.target.value);
@@ -227,6 +254,11 @@ export function ChannelPicker({
           </button>
         )}
       </div>
+      {isDingTalk && channels.length === 0 && (
+        <p className="g3-channel-warning">
+          No DingTalk webhooks added yet. <a href={integrations}>Go to Integrations</a>
+        </p>
+      )}
       {open && list.state === "ready" && (
         // The input keeps focus (aria-activedescendant); -1 only so the roles count as focusable.
         <div
@@ -237,7 +269,15 @@ export function ChannelPicker({
           // Scrolling the list mustn't take focus from the input (which would close it).
           onMouseDown={(e) => e.preventDefault()}
         >
-          {matches.length === 0 && <div className="g3-channel-empty">No channel by that name.</div>}
+          {matches.length === 0 && (
+            <div className="g3-channel-empty">
+              {isDingTalk
+                ? channels.length === 0
+                  ? "No DingTalk webhooks added yet."
+                  : "No webhook by that name."
+                : "No channel by that name."}
+            </div>
+          )}
           {matches.map((c, i) => (
             <div
               key={c.id}
@@ -280,9 +320,20 @@ function ChannelMark({ channel }: { channel: ChannelOption }) {
 }
 
 const botName = (provider: Provider) =>
-  provider === "slack" ? site.slackBotName : site.discordBotName;
+  provider === "slack"
+    ? site.slackBotName
+    : provider === "discord"
+      ? site.discordBotName
+      : "DingTalk";
 
 function CantPost({ name, provider }: { name: string; provider: Provider }) {
+  if (provider === "dingtalk") {
+    return (
+      <p className="g3-channel-warning">
+        Gearbox can't post to {name} right now. Check the webhook settings on Integrations.
+      </p>
+    );
+  }
   if (provider === "discord") {
     return (
       <p className="g3-channel-warning">
@@ -313,10 +364,13 @@ function Fallback({
   list: Extract<Listing, { state: "unavailable" }>;
   disabled?: boolean;
 }) {
+  const teamChat = useTeamChat();
+  const isDingTalk = teamChat === "dingtalk";
+  const pattern = isDingTalk ? DINGTALK_WEBHOOK_ID : CHANNEL_ID;
   const [text, setText] = useState(value ?? "");
   useEffect(() => setText(value ?? ""), [value]);
   const integrations = `${appUrl("portal")}/admin/integrations`;
-  const valid = !text.trim() || CHANNEL_ID.test(text.trim());
+  const valid = !text.trim() || pattern.test(text.trim());
   return (
     <div className="g3-channel-picker">
       <p className="g3-channel-warning">
@@ -328,20 +382,21 @@ function Fallback({
       <input
         id={inputId}
         className="g3-channel-id"
-        placeholder="Or enter the channel's ID"
+        placeholder={isDingTalk ? "Or enter the webhook's ID" : "Or enter the channel's ID"}
         disabled={disabled}
         value={text}
         onChange={(e) => {
           setText(e.target.value);
           const id = e.target.value.trim();
           if (!id) onChange(null);
-          else if (CHANNEL_ID.test(id)) onChange(id);
+          else if (pattern.test(id)) onChange(id);
         }}
       />
       {!valid && (
         <p className="g3-channel-error">
-          That isn't a channel ID. In Slack it's in the channel's details; in Discord, right-click
-          the channel and choose Copy Channel ID.
+          {isDingTalk
+            ? "That isn't a webhook ID."
+            : "That isn't a channel ID. In Slack it's in the channel's details; in Discord, right-click the channel and choose Copy Channel ID."}
         </p>
       )}
     </div>

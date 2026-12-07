@@ -32,6 +32,7 @@ describe("sign-in methods", () => {
     expect(await res.json()).toEqual({
       slack: true,
       discord: false,
+      dingtalk: false,
       ...all,
       // Email and password is off until a team chooses it.
       email: false,

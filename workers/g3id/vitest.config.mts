@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { workerTestConfig } from "@g3/testing/config";
+import { fakeDingTalk } from "@g3/testing/dingtalk";
 import { fakeDiscord } from "@g3/testing/discord";
 
 const sent: { channel: string; text: string }[] = [];
@@ -43,10 +44,37 @@ const github = async (request: Request) => {
 
 // Slack's API as G3ID's tests see it: installing (oauth.v2.access) answers for the workspace named
 // in the code ("ws:T123"), its channels are three made-up ones, and messages go nowhere.
-const slack = (request: Request) => {
+const slack = async (request: Request) => {
   const url = new URL(request.url);
   // Discord's API: @g3/testing's fake (packages/testing/src/discord.ts).
   if (url.hostname === "discord.com") return fakeDiscord(request);
+  // DingTalk's API: @g3/testing's fake (packages/testing/src/dingtalk.ts).
+  if (
+    url.hostname === "login.dingtalk.com" ||
+    url.hostname === "api.dingtalk.com" ||
+    url.hostname === "oapi.dingtalk.com"
+  ) {
+    return fakeDingTalk(request);
+  }
+  if (url.hostname === "proxy.dingtalk.test") {
+    if (request.headers.get("X-DingTalk-Proxy-Secret") !== "test-proxy-secret") {
+      return Response.json({ errcode: 403, errmsg: "Invalid proxy secret" }, { status: 403 });
+    }
+    const forwarded = new URL(request.url);
+    forwarded.protocol = "https:";
+    forwarded.hostname = "oapi.dingtalk.com";
+    const body =
+      request.method === "GET" || request.method === "HEAD"
+        ? undefined
+        : await request.arrayBuffer();
+    return fakeDingTalk(
+      new Request(forwarded.toString(), {
+        method: request.method,
+        headers: request.headers,
+        body,
+      }),
+    );
+  }
   if (url.hostname === "challenges.cloudflare.com") return turnstile(request);
   if (url.hostname === "oauth2.googleapis.com") return google(request);
   if (url.hostname === "github.com" || url.hostname === "api.github.com") return github(request);
@@ -137,6 +165,11 @@ export default workerTestConfig({
     DISCORD_CLIENT_ID: "test-discord-client",
     DISCORD_CLIENT_SECRET: "test-discord-secret",
     DISCORD_BOT_TOKEN: "test-discord-bot",
+    // The DingTalk Enterprise Internal App settings (one app per deployment).
+    DINGTALK_CLIENT_ID: "test-dingtalk-client",
+    DINGTALK_CLIENT_SECRET: "test-dingtalk-secret",
+    DINGTALK_ROBOT_CODE: "test-dingtalk-robot",
+    DINGTALK_CORP_ID: "test-dingtalk-corp",
     SECRETS_KEY: "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=",
     // Google's and GitHub's sign-in (GitHub's signs its state with its secret).
     GOOGLE_CLIENT_SECRET: "test-google-secret",

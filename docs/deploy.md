@@ -117,6 +117,30 @@ A team uses Slack or Discord, one at a time (`docs/roadmap/discord.md`). One Dis
 
 Admins connect their server on the home's Admin → Integrations (Connect Discord: it takes the admin to Discord to pick a server they manage, and links the admin's Discord to their account). A team on Slack disconnects Slack first. Members then sign in with Discord if they're in the server; someone new waits for an admin's approval, as with Slack. A private channel needs Gearbot's role allowed in it before the bot can post there; the channel picker says so.
 
+## DingTalk (single-team self-hosted)
+
+A self-hosted team in Mainland China can use **DingTalk (钉钉)** instead of Slack or Discord, one chat at a time (`docs/roadmap/dingtalk-and-cn.md`). Gearbox uses a single-team **Enterprise Internal App (企业内部应用)** for OAuth sign-in and 1-on-1 DMs (`oToMessages/batchSend`), and **Custom Group Robot Webhooks (自定义机器人 + HMAC-SHA256 加签)** for group broadcasts (Shop releases, daily summaries, Portal notifications).
+
+1. **Create the app** on the DingTalk Open Platform (`open-dev.dingtalk.com`) under **应用开发 → 企业内部应用 → 创建应用**:
+   - **Credentials:** copy **Client ID** (`DINGTALK_CLIENT_ID`), **Client Secret** (`DINGTALK_CLIENT_SECRET`), and your org's **CorpId** (`DINGTALK_CORP_ID`).
+   - **Capabilities:** enable **机器人 (Robot)** and note its **RobotCode** (`DINGTALK_ROBOT_CODE`, usually the same as Client ID).
+   - **Security → Redirect URI:** add `https://id.<your-domain>/api/auth/dingtalk/callback` (and for local dev, `http://localhost:5173/api/auth/dingtalk/callback`).
+   - **Permissions:** grant `Contact.User.Read` (`GET /v1.0/contact/users/me`), `qyapi_get_member_by_unionid` (`POST /topapi/user/getbyunionid`), and `qyapi_robot_sendmsg` (`POST /v1.0/robot/oToMessages/batchSend`).
+   - **Release:** publish version `1.0.0` to your organization so OAuth and bot APIs are active.
+2. **Secrets** on `workers/g3id`, with `export WRANGLER_HIDE_BANNER=true` first:
+   ```bash
+   cd workers/g3id
+   pnpm exec wrangler secret put DINGTALK_CLIENT_ID --env production
+   pnpm exec wrangler secret put DINGTALK_CLIENT_SECRET --env production
+   pnpm exec wrangler secret put DINGTALK_ROBOT_CODE --env production
+   pnpm exec wrangler secret put DINGTALK_CORP_ID --env production
+   ```
+   If the Day-1 smoke test (`docs/roadmap/dingtalk-and-cn.md`, CN.0) shows `oapi.dingtalk.com` rejecting dynamic Cloudflare Workers IPs with `errcode: 60020`, also set `DINGTALK_API_PROXY_URL` and `DINGTALK_API_PROXY_SECRET` pointing at a static-IP forwarder whose IP is added to DingTalk's egress whitelist.
+3. **Migrations:** G3ID's `0027_dingtalk.sql` (`dingtalk_installations`, `dingtalk_webhooks`, and `core_user_identities.provider_org_user_id`) runs before deploy as usual.
+4. **Local dev:** put `DINGTALK_CLIENT_ID`, `DINGTALK_CLIENT_SECRET`, `DINGTALK_ROBOT_CODE`, and `DINGTALK_CORP_ID` in `workers/g3id/.dev.vars`. `DINGTALK_REDIRECT_URI` is already set in `workers/g3id/wrangler.toml`'s `[vars]` for local dev.
+5. **Connect & webhooks:** on Portal's Admin → Integrations, disconnect Slack/Discord if connected, click **Connect DingTalk**, and add one or more Custom Group Robot webhooks (Name, Webhook URL, `加签` signing secret) with **Send test** to verify. Shop and Portal Notifications automatically list registered webhooks in `ChannelPicker`.
+6. **Orders in Mainland China:** set the team's currency to **CNY** on Orders' Admin page. Taobao, Tmall, 1688, and JD links and mobile share snippets parse cleanly for manual entry, `¥`/`￥` prices are accepted, CJK catalog search works out of the box, and Receiving links Chinese couriers (and unrecognized waybills under `CNY`) to `kuaidi100.com`.
+
 ## Turnstile (once)
 
 A team's admins can let people sign up with Google or GitHub instead of the team's chat (Portal's Admin → Sign-in, "Sign-up without Slack"). Those sign-ups pass a Cloudflare Turnstile check first (`workers/g3id/src/lib/open-signup.ts`). Turnstile is free; it was approved on 6 November 2026 (roadmap, "Hosting and stack decisions"). Until both keys are set, the switch says it isn't available, and nobody can sign up this way.

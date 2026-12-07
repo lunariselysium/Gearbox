@@ -7,7 +7,8 @@ import packageJson from "../package.json";
 export const manifest = defineManifest({
   slug: "id",
   name: "ID",
-  summary: "Sign-in for the team's members: accounts, roles, kiosk PINs and the team's Slack.",
+  summary:
+    "Sign-in for the team's members: accounts, roles, kiosk PINs and the team's Slack, Discord, or DingTalk.",
   roles: ["admin", "mentor", "member", "kiosk"],
   integrations: ["slack or discord"],
   availability: "every team",

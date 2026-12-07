@@ -82,6 +82,7 @@ export type SendResult = { ok: true } | { ok: false; reason: "limit" | "off" | "
  * both pass the last place; one that fails to send is taken off again.
  */
 export async function sendEmail(env: Env, email: Email): Promise<SendResult> {
+  if (email.to.trim().toLowerCase().endsWith(".invalid")) return { ok: false, reason: "off" };
   if (!emailReady(env) || !env.EMAIL) return { ok: false, reason: "off" };
   const db = createDb(env.DB);
   const now = Date.now();

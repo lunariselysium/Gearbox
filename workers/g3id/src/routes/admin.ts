@@ -1,4 +1,5 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { sendGroupWebhook } from "@g3/dingtalk";
 import { leaveGuild } from "@g3/discord";
 import { SlackApiError } from "@g3/slack";
 import { and, desc, eq, gt, inArray, isNull, or } from "drizzle-orm";
@@ -11,6 +12,8 @@ import {
   coreUserIdentities,
   coreUserPins,
   coreUsers,
+  dingtalkInstallations,
+  dingtalkWebhooks,
   discordInstallations,
   emailCodes,
   kioskActivationCodes,
@@ -18,7 +21,17 @@ import {
   slackInstallations,
   teamUiSettings,
 } from "../db/schema";
-import { CHAT_LABELS, chatForTeam, listChatChannels } from "../lib/chat";
+import { CHAT_LABELS, chatForTeam, listChatChannels, postError } from "../lib/chat";
+import {
+  addDingTalkWebhook,
+  dingTalkConfig,
+  dingtalkForTeam,
+  getDingTalkWebhook,
+  listDingTalkWebhooks,
+  removeDingTalkInstallation,
+  removeDingTalkWebhook,
+  saveDingTalkInstallation,
+} from "../lib/dingtalk-install";
 import { discordForTeam, removeDiscordInstallation } from "../lib/discord-install";
 import { dmMember } from "../lib/member-dm";
 import { methodOff } from "../lib/sign-in-methods";
@@ -43,19 +56,20 @@ export const adminRouter = new Hono<AppEnv>()
     await next();
   })
   .route("/team/storage-policy", storagePolicyAdminRouter)
-  // The team's channels on its chat (Slack or Discord), so its admins choose one by name (Shop's
-  // channels, the platform's notifications). 404 without a chat; 409 when the team's Slack
-  // connection is from before the bot could read channels and has to be connected again.
+  // The team's channels on its chat (Slack, Discord, or DingTalk), so its admins choose one by
+  // name (Shop's channels, the platform's notifications). 404 without a chat; 409 when the
+  // team's Slack connection is from before the bot could read channels and has to be connected
+  // again.
   .get("/chat/channels", async (c) => {
     const chat = await chatForTeam(c.env, c.get("adminTeamId") as string);
     if (!chat) {
       return c.json(
-        { code: "no_chat", error: "Your team hasn't connected Slack or Discord." },
+        { code: "no_chat", error: "Your team hasn't connected Slack, Discord, or DingTalk." },
         404,
       );
     }
     try {
-      return c.json({ provider: chat.provider, channels: await listChatChannels(chat) });
+      return c.json({ provider: chat.provider, channels: await listChatChannels(c.env, chat) });
     } catch (err) {
       if (err instanceof SlackApiError && err.code === "missing_scope") {
         return c.json(
@@ -240,7 +254,7 @@ export const adminRouter = new Hono<AppEnv>()
       const how =
         chat.provider === "slack"
           ? "**sign in with Slack**. Yes, you will have to repeat the code sending process."
-          : "**sign in with Discord**.";
+          : `**sign in with ${CHAT_LABELS[chat.provider]}**.`;
       await dmMember(
         c.env,
         user.teamId,
@@ -403,6 +417,14 @@ export const adminRouter = new Hono<AppEnv>()
         .update(discordInstallations)
         .set({ installedBy: null })
         .where(inArray(discordInstallations.installedBy, ids)),
+      db
+        .update(dingtalkInstallations)
+        .set({ installedBy: null })
+        .where(inArray(dingtalkInstallations.installedBy, ids)),
+      db
+        .update(dingtalkWebhooks)
+        .set({ createdBy: null })
+        .where(inArray(dingtalkWebhooks.createdBy, ids)),
       db.delete(coreUsers).where(and(eq(coreUsers.teamId, team), inArray(coreUsers.id, ids))),
     ]);
     // Sessions are looked up in KV; without their user they'd fail anyway, but don't leave them.
@@ -575,6 +597,170 @@ export const adminRouter = new Hono<AppEnv>()
       app: "id",
       what: "Slack disconnected",
     });
+    return c.json({ ok: true });
+  })
+  // The team's DingTalk Enterprise Internal App connection (credentials live in Worker secrets).
+  .get("/dingtalk", async (c) => {
+    const teamDingTalk = await dingtalkForTeam(c.env, c.get("adminTeamId") as string);
+    return c.json({
+      connected: teamDingTalk !== null,
+      corpId: teamDingTalk?.corpId ?? null,
+      orgName: teamDingTalk?.orgName ?? null,
+      canConnect: dingTalkConfig(c.env) !== null,
+    });
+  })
+  .post("/dingtalk", async (c) => {
+    const config = dingTalkConfig(c.env);
+    if (!config || !config.corpId) {
+      return c.json({ error: "Connecting DingTalk isn't set up on this server." }, 503);
+    }
+    const body = (await c.req.json().catch(() => null)) as { orgName?: unknown } | null;
+    let orgName: string | null = null;
+    if (body && body.orgName !== undefined && body.orgName !== null) {
+      if (typeof body.orgName !== "string") {
+        return c.json({ error: "Invalid organization name." }, 400);
+      }
+      const trimmed = body.orgName.trim();
+      if (trimmed.length > 100) {
+        return c.json({ error: "Organization name must be at most 100 characters." }, 400);
+      }
+      orgName = trimmed || null;
+    }
+    const team = c.get("adminTeamId") as string;
+    const userId = c.get("userId") as string;
+    const result = await saveDingTalkInstallation(c.env, {
+      teamId: team,
+      corpId: config.corpId,
+      orgName,
+      installedBy: userId,
+    });
+    if (result === "slack") {
+      return c.json({ error: "Disconnect Slack before connecting DingTalk." }, 409);
+    }
+    if (result === "discord") {
+      return c.json({ error: "Disconnect Discord before connecting DingTalk." }, 409);
+    }
+    if (result === "taken") {
+      return c.json(
+        { error: "That DingTalk organization is already connected to another team." },
+        409,
+      );
+    }
+    await logToTeam(c.env, team, {
+      userId,
+      app: "id",
+      what: "DingTalk connected",
+      changed: orgName ? [orgName] : [],
+    });
+    return c.json({ connected: true, corpId: config.corpId, orgName });
+  })
+  .delete("/dingtalk", async (c) => {
+    const team = c.get("adminTeamId") as string;
+    await removeDingTalkInstallation(c.env, team);
+    await logToTeam(c.env, team, {
+      userId: c.get("userId") as string,
+      app: "id",
+      what: "DingTalk disconnected",
+    });
+    return c.json({ ok: true });
+  })
+  // Named Custom Group Robot webhooks for the team (URL + HMAC signing secret encrypted at rest).
+  .get("/dingtalk/webhooks", async (c) => {
+    const webhooks = await listDingTalkWebhooks(c.env, c.get("adminTeamId") as string);
+    return c.json({ webhooks });
+  })
+  .post("/dingtalk/webhooks", async (c) => {
+    if (!c.env.SECRETS_KEY) {
+      return c.json({ error: "Encryption key isn't set up on this server." }, 503);
+    }
+    const body = (await c.req.json().catch(() => null)) as {
+      name?: unknown;
+      webhookUrl?: unknown;
+      signingSecret?: unknown;
+    } | null;
+    const name = typeof body?.name === "string" ? body.name.trim() : "";
+    if (!name || name.length > 80) {
+      return c.json({ error: "Webhook name is required (up to 80 characters)." }, 400);
+    }
+    const webhookUrl = typeof body?.webhookUrl === "string" ? body.webhookUrl.trim() : "";
+    let validUrl = false;
+    if (webhookUrl) {
+      try {
+        const parsed = new URL(webhookUrl);
+        validUrl =
+          parsed.protocol === "https:" &&
+          !parsed.username &&
+          !parsed.password &&
+          (parsed.hostname === "oapi.dingtalk.com" || parsed.hostname.endsWith(".dingtalk.com")) &&
+          parsed.pathname === "/robot/send" &&
+          Boolean(parsed.searchParams.get("access_token"));
+      } catch {
+        validUrl = false;
+      }
+    }
+    if (!validUrl) {
+      return c.json(
+        {
+          error:
+            "Enter a valid DingTalk robot webhook URL (https://oapi.dingtalk.com/robot/send?access_token=...).",
+        },
+        400,
+      );
+    }
+    const signingSecret = typeof body?.signingSecret === "string" ? body.signingSecret.trim() : "";
+    if (
+      !signingSecret.startsWith("SEC") ||
+      signingSecret.length < 6 ||
+      signingSecret.length > 256 ||
+      /\s/.test(signingSecret)
+    ) {
+      return c.json({ error: "Enter a valid DingTalk signing secret starting with SEC." }, 400);
+    }
+    const team = c.get("adminTeamId") as string;
+    const userId = c.get("userId") as string;
+    const webhook = await addDingTalkWebhook(c.env, {
+      teamId: team,
+      name,
+      webhookUrl,
+      signingSecret,
+      createdBy: userId,
+    });
+    await logToTeam(c.env, team, {
+      userId,
+      app: "id",
+      what: "DingTalk webhook added",
+      changed: ["Name", "Webhook URL", "Signing secret"],
+    });
+    return c.json(webhook, 201);
+  })
+  .delete("/dingtalk/webhooks/:id", async (c) => {
+    const team = c.get("adminTeamId") as string;
+    const removed = await removeDingTalkWebhook(c.env, team, c.req.param("id"));
+    if (!removed) return c.json({ error: "Webhook not found." }, 404);
+    await logToTeam(c.env, team, {
+      userId: c.get("userId") as string,
+      app: "id",
+      what: "DingTalk webhook removed",
+    });
+    return c.json({ ok: true });
+  })
+  .post("/dingtalk/webhooks/:id/test", async (c) => {
+    if (!c.env.SECRETS_KEY) {
+      return c.json({ error: "Encryption key isn't set up on this server." }, 503);
+    }
+    const team = c.get("adminTeamId") as string;
+    const webhook = await getDingTalkWebhook(c.env, team, c.req.param("id"));
+    if (!webhook) return c.json({ error: "Webhook not found." }, 404);
+    try {
+      await sendGroupWebhook(
+        webhook.webhookUrl,
+        webhook.signingSecret,
+        "✅ DingTalk webhook test from **Gearbox**.",
+      );
+    } catch (err) {
+      console.error("[dingtalk] webhook test failed", err);
+      return c.json({ error: postError(err) }, 502);
+    }
     return c.json({ ok: true });
   })
   .get("/kiosk/devices", async (c) => {

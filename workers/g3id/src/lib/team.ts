@@ -39,7 +39,7 @@ export function teamUrl(env: AppEnv["Bindings"], teamId: string, app: AppName): 
  */
 export function providerRedirectUri(
   env: AppEnv["Bindings"],
-  provider: "google" | "github" | "steam" | "discord",
+  provider: "google" | "github" | "steam" | "discord" | "dingtalk",
   teamId: string,
 ): string {
   if (teamId === teamKey) {
@@ -48,6 +48,7 @@ export function providerRedirectUri(
       github: env.GITHUB_REDIRECT_URI,
       steam: env.STEAM_REDIRECT_URI,
       discord: env.DISCORD_REDIRECT_URI,
+      dingtalk: env.DINGTALK_REDIRECT_URI,
     };
     if (settings[provider]) return settings[provider];
   }

@@ -12,9 +12,9 @@ export function formatCents(cents: number | null | undefined, currency = teamCur
   return new Intl.NumberFormat("en-US", { style: "currency", currency }).format(cents / 100);
 }
 
-/** Cents from a dollars string ("12.5" → 1250); null when empty, NaN when invalid. */
+/** Cents from a dollars or yuan string ("12.5" or "¥38.50" → 1250 / 3850); null when empty, NaN when invalid. */
 export function parseDollars(value: string): number | null {
-  const trimmed = value.replace(/[$,\s]/g, "");
+  const trimmed = value.replace(/[¥￥$,\s]/g, "");
   if (!trimmed) return null;
   if (!/^\d+(\.\d{0,2})?$/.test(trimmed)) return Number.NaN;
   return Math.round(Number(trimmed) * 100);

@@ -82,6 +82,7 @@ describe("the demo team", () => {
     expect(await res.json()).toEqual({
       slack: false,
       discord: false,
+      dingtalk: false,
       google: false,
       github: false,
       steam: false,

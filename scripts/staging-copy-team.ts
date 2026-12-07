@@ -85,6 +85,8 @@ const DATABASES: Database[] = [
       "kiosk_activation_codes",
       "slack_installations",
       "discord_installations",
+      "dingtalk_installations",
+      "dingtalk_webhooks",
     ],
     // Sign-in providers' own tokens; signing in on staging gets new ones.
     blank: { core_user_identities: ["access_token", "refresh_token", "token_expires_at"] },
@@ -97,6 +99,8 @@ const DATABASES: Database[] = [
       `DELETE FROM kiosk_devices WHERE team_id = :team OR created_by IN ${STAGING_MEMBERS};`,
       `UPDATE slack_installations SET installed_by = NULL WHERE installed_by IN ${STAGING_MEMBERS};`,
       `UPDATE discord_installations SET installed_by = NULL WHERE installed_by IN ${STAGING_MEMBERS};`,
+      `UPDATE dingtalk_installations SET installed_by = NULL WHERE installed_by IN ${STAGING_MEMBERS};`,
+      `UPDATE dingtalk_webhooks SET created_by = NULL WHERE created_by IN ${STAGING_MEMBERS};`,
     ],
   },
   {

@@ -4,6 +4,7 @@ import { and, desc, eq, gte, lt, sql } from "drizzle-orm";
 import { createDb } from "../db";
 import { coreSlackLinkCodes, coreUserIdentities, coreUsers } from "../db/schema";
 import type { AppEnv } from "../types";
+import { isPlaceholderEmail } from "./email-sign-in";
 import { newId } from "./id";
 import { createSession } from "./session";
 import { methodOff } from "./sign-in-methods";
@@ -298,7 +299,7 @@ export async function handleSlackCode(opts: {
     ? await getUserInfo(slackUserId, teamSlack.slack)
     : { email: null, displayName: "Unknown" };
 
-  if (!slackUser.email) {
+  if (!slackUser.email || isPlaceholderEmail(slackUser.email)) {
     const msg = `Your Slack account has no email. Please sign up at ${new URL(teamUrl(env, record.teamId, "id")).host} with email first, then link Slack from your account settings.`;
     await updateStatus("failed", msg);
     return { success: false, message: `❌ ${msg}` };

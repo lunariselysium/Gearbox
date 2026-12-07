@@ -11,7 +11,8 @@
     "./worker": "./src/worker.ts",
     "./isolation": "./src/isolation.ts",
     "./demo": "./src/demo.ts",
-    "./discord": "./src/discord.ts"
+    "./discord": "./src/discord.ts",
+    "./dingtalk": "./src/dingtalk.ts"
   },
   "scripts": {
     "typecheck": "tsc --noEmit"

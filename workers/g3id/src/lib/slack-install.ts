@@ -2,7 +2,7 @@
 import { decryptSecret, encryptSecret } from "@g3/auth";
 import { eq } from "drizzle-orm";
 import { createDb } from "../db";
-import { discordInstallations, slackInstallations } from "../db/schema";
+import { dingtalkInstallations, discordInstallations, slackInstallations } from "../db/schema";
 import type { AppEnv } from "../types";
 import { siteTeamId } from "./team";
 
@@ -42,7 +42,8 @@ export async function slackForTeam(env: Env, teamId: string): Promise<TeamSlack 
     teamId === siteTeamId &&
     env.SLACK_BOT_TOKEN &&
     env.SLACK_TEAM_ID &&
-    !(await hasDiscord(env, teamId))
+    !(await hasDiscord(env, teamId)) &&
+    !(await hasDingTalk(env, teamId))
   ) {
     return {
       workspaceId: env.SLACK_TEAM_ID,
@@ -60,6 +61,15 @@ async function hasDiscord(env: Env, teamId: string): Promise<boolean> {
     .select({ teamId: discordInstallations.teamId })
     .from(discordInstallations)
     .where(eq(discordInstallations.teamId, teamId))
+    .get());
+}
+
+/** Whether the team uses DingTalk instead (then the settings' Slack doesn't count as its own). */
+async function hasDingTalk(env: Env, teamId: string): Promise<boolean> {
+  return !!(await createDb(env.DB)
+    .select({ teamId: dingtalkInstallations.teamId })
+    .from(dingtalkInstallations)
+    .where(eq(dingtalkInstallations.teamId, teamId))
     .get());
 }
 
@@ -82,7 +92,7 @@ export async function teamForWorkspace(env: Env, workspaceId: string): Promise<s
 
 /**
  * Saves (or replaces) a team's workspace. "taken" if another team already has that workspace,
- * "discord" when the team has Discord connected (it disconnects Discord first).
+ * "discord" or "dingtalk" when the team has another chat connected (it disconnects first).
  */
 export async function saveInstallation(
   env: Env,
@@ -95,10 +105,11 @@ export async function saveInstallation(
     /** The admin who connected it; null when it came with the team's sign-up. */
     installedBy: string | null;
   },
-): Promise<"saved" | "taken" | "discord"> {
+): Promise<"saved" | "taken" | "discord" | "dingtalk"> {
   const owner = await teamForWorkspace(env, install.workspaceId);
   if (owner && owner !== install.teamId) return "taken";
   if (await hasDiscord(env, install.teamId)) return "discord";
+  if (await hasDingTalk(env, install.teamId)) return "dingtalk";
   const now = Math.floor(Date.now() / 1000);
   const values = {
     slackTeamId: install.workspaceId,

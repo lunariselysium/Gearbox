@@ -6,6 +6,7 @@ import { cors } from "hono/cors";
 import packageJson from "../package.json";
 import { adminRouter } from "./routes/admin";
 import { authRouter } from "./routes/auth";
+import { dingtalkAuthRouter } from "./routes/auth/dingtalk";
 import { discordAuthRouter } from "./routes/auth/discord";
 import { emailAuthRouter } from "./routes/auth/email";
 import { githubAuthRouter } from "./routes/auth/github";
@@ -50,6 +51,7 @@ const app = base
   .route("/auth", pinAuthRouter)
   .route("/auth", slackAuthRouter)
   .route("/auth", discordAuthRouter)
+  .route("/auth", dingtalkAuthRouter)
   .route("/auth", steamAuthRouter)
   .route("/auth", demoAuthRouter)
   .route("/auth", signupNameRouter)
@@ -65,5 +67,6 @@ const app = base
   .route("/", kioskRouter)
   .route("/slack", slackRouter);
 
+export { app };
 export type G3IDApp = typeof app;
 export default { fetch: withApiPrefix(app.fetch) };

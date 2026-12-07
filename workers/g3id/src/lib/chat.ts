@@ -1,26 +1,41 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import * as dingtalk from "@g3/dingtalk";
 import * as discord from "@g3/discord";
 import * as slack from "@g3/slack";
 import type { AppEnv } from "../types";
+import {
+  type TeamDingTalk,
+  dingTalkConfig,
+  dingtalkForTeam,
+  getDingTalkAppToken,
+  getDingTalkWebhook,
+  listDingTalkWebhooks,
+} from "./dingtalk-install";
 import { type TeamDiscord, discordForTeam, removeDiscordInstallation } from "./discord-install";
 import { type TeamSlack, slackForTeam } from "./slack-install";
 
-// A team's chat: Slack or Discord, whichever it connected (never both). Everything G3ID sends to
-// a team's members or channels goes through here, so apps never know which one a team uses.
-// Messages come in Gearbox's chat format (`**bold**`, `[label](url)`, Unicode emoji); Discord
-// reads it as it is, and Slack gets it as mrkdwn (`toSlack`).
+// A team's chat: Slack, Discord, or DingTalk, whichever it connected (never more than one).
+// Everything G3ID sends to a team's members or channels goes through here, so apps never know
+// which one a team uses. Messages come in Gearbox's chat format (`**bold**`, `[label](url)`,
+// Unicode emoji); Discord reads it as it is, Slack gets mrkdwn (`toSlack`), and DingTalk gets
+// DingTalk Markdown (`toDingTalkMarkdown` in @g3/dingtalk).
 
 type Env = AppEnv["Bindings"];
 
-export type ChatProvider = "slack" | "discord";
+export type ChatProvider = "slack" | "discord" | "dingtalk";
 
-export const CHAT_LABELS: Record<ChatProvider, string> = { slack: "Slack", discord: "Discord" };
+export const CHAT_LABELS: Record<ChatProvider, string> = {
+  slack: "Slack",
+  discord: "Discord",
+  dingtalk: "DingTalk",
+};
 
 export type TeamChat =
   | ({ provider: "slack" } & TeamSlack)
-  | ({ provider: "discord"; bot: { DISCORD_BOT_TOKEN: string } } & TeamDiscord);
+  | ({ provider: "discord"; bot: { DISCORD_BOT_TOKEN: string } } & TeamDiscord)
+  | ({ provider: "dingtalk"; teamId: string; config: dingtalk.DingTalkAppConfig } & TeamDingTalk);
 
-/** The team's chat, or null when it has neither. */
+/** The team's chat, or null when it has none. */
 export async function chatForTeam(env: Env, teamId: string): Promise<TeamChat | null> {
   const teamDiscord = await discordForTeam(env, teamId);
   if (teamDiscord) {
@@ -29,6 +44,18 @@ export async function chatForTeam(env: Env, teamId: string): Promise<TeamChat | 
       bot: { DISCORD_BOT_TOKEN: env.DISCORD_BOT_TOKEN },
       ...teamDiscord,
     };
+  }
+  const teamDingTalk = await dingtalkForTeam(env, teamId);
+  if (teamDingTalk) {
+    const config = dingTalkConfig(env);
+    if (config) {
+      return {
+        provider: "dingtalk",
+        teamId,
+        config,
+        ...teamDingTalk,
+      };
+    }
   }
   const teamSlack = await slackForTeam(env, teamId);
   return teamSlack ? { provider: "slack", ...teamSlack } : null;
@@ -39,14 +66,18 @@ export async function chatProvider(env: Env, teamId: string): Promise<ChatProvid
   return (await chatForTeam(env, teamId))?.provider ?? null;
 }
 
-/** Whether an id is a user on the team's chat (Slack U…/W…, or a Discord snowflake). */
+/** Whether an id is a user on the team's chat (Slack U…/W…, Discord snowflake, or DingTalk id). */
 export function isChatUserId(provider: ChatProvider, id: string): boolean {
-  return provider === "slack" ? /^[UW][A-Z0-9]+$/.test(id) : discord.isDiscordId(id);
+  if (provider === "slack") return /^[UW][A-Z0-9]+$/.test(id);
+  if (provider === "discord") return discord.isDiscordId(id);
+  return id.trim().length > 0 && !/\s/.test(id.trim());
 }
 
-/** Whether an id is a channel on the team's chat (Slack C…/G…, or a Discord snowflake). */
+/** Whether an id is a channel on the team's chat (Slack C…/G…, Discord snowflake, or DingTalk webhook id). */
 export function isChatChannelId(provider: ChatProvider, id: string): boolean {
-  return provider === "slack" ? /^[CG][A-Z0-9]+$/.test(id) : discord.isDiscordId(id);
+  if (provider === "slack") return /^[CG][A-Z0-9]+$/.test(id);
+  if (provider === "discord") return discord.isDiscordId(id);
+  return /^[A-Za-z0-9_-]{1,64}$/.test(id);
 }
 
 /**
@@ -72,7 +103,11 @@ export async function sendChatDM(
 ): Promise<void> {
   try {
     if (chat.provider === "slack") await slack.sendDM(userId, slack.toSlack(text), chat.slack);
-    else await discord.sendDM(chat.bot, userId, text);
+    else if (chat.provider === "discord") await discord.sendDM(chat.bot, userId, text);
+    else {
+      const token = await getDingTalkAppToken(env, teamId);
+      await dingtalk.sendBatchDM(chat.config, token, [userId], text);
+    }
   } catch (err) {
     await checkDiscordStillThere(env, teamId, chat, err);
     throw err;
@@ -90,8 +125,14 @@ export async function postToChannel(
   try {
     if (chat.provider === "slack") {
       await slack.sendMessage(channelId, slack.toSlack(text), chat.slack);
-    } else {
+    } else if (chat.provider === "discord") {
       await discord.sendMessage(chat.bot, channelId, text);
+    } else {
+      const webhook = await getDingTalkWebhook(env, teamId, channelId);
+      if (!webhook) {
+        throw new dingtalk.DingTalkApiError("channel_not_found", "DingTalk webhook not found.");
+      }
+      await dingtalk.sendGroupWebhook(webhook.webhookUrl, webhook.signingSecret, text);
     }
   } catch (err) {
     await checkDiscordStillThere(env, teamId, chat, err);
@@ -105,6 +146,10 @@ export function postError(err: unknown): string {
     if (err.code === discord.DISCORD_ERRORS.missingAccess) return "not_in_channel";
     if (err.code === discord.DISCORD_ERRORS.missingPermissions) return "missing_permissions";
     if (err.code === discord.DISCORD_ERRORS.unknownChannel) return "channel_not_found";
+    return err.message;
+  }
+  if (err instanceof dingtalk.DingTalkApiError) {
+    if (err.errcode === "channel_not_found") return "channel_not_found";
     return err.message;
   }
   const message = err instanceof Error ? err.message : String(err);
@@ -121,8 +166,17 @@ export type ChatChannel = {
 };
 
 /** The team's channels, by name, for admins choosing one. Throws when the service refuses. */
-export async function listChatChannels(chat: TeamChat): Promise<ChatChannel[]> {
+export async function listChatChannels(env: Env, chat: TeamChat): Promise<ChatChannel[]> {
   if (chat.provider === "discord") return discord.listChannels(chat.bot, chat.guildId);
+  if (chat.provider === "dingtalk") {
+    const webhooks = await listDingTalkWebhooks(env, chat.teamId);
+    return webhooks.map((w) => ({
+      id: w.id,
+      name: w.name,
+      isPrivate: false,
+      canPost: true,
+    }));
+  }
   const channels = await slack.listChannels(chat.slack);
   return channels.map(({ id, name, isPrivate, isMember }) => ({
     id,

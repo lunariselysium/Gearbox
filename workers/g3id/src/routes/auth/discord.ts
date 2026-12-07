@@ -153,6 +153,7 @@ export const discordAuthRouter = new Hono<AppEnv>()
       if (result === "taken")
         return fail("That Discord server is already connected to another team.");
       if (result === "slack") return fail("Disconnect Slack before connecting Discord.");
+      if (result === "dingtalk") return fail("Disconnect DingTalk before connecting Discord.");
       // The admin who added it can sign in with it too.
       await linkIdentity(c.env, st.installBy, done.user.id, done.user.email);
       await logToTeam(c.env, st.team, {

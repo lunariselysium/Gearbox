@@ -25,8 +25,9 @@ import type { AppEnv } from "../types";
 
 type Db = ReturnType<typeof createDb>;
 
-/** Slack and Discord: a team's chat is always on, so it never locks anyone out. */
-const isChat = (provider: string) => provider === "slack" || provider === "discord";
+/** Slack, Discord, and DingTalk: a team's chat is always on, so it never locks anyone out. */
+const isChat = (provider: string) =>
+  provider === "slack" || provider === "discord" || provider === "dingtalk";
 
 type Switchable = OptionalMethod | "email";
 
@@ -76,7 +77,7 @@ export const teamSignInRouter = new Hono<AppEnv>()
     });
   });
 
-// Which chat the team uses (Slack, Discord or none), for pages that name it ("You'll get a
+// Which chat the team uses (Slack, Discord, DingTalk, or none), for pages that name it ("You'll get a
 // Discord DM"). Public, like its name and colors.
 export const teamChatRouter = new Hono<AppEnv>().get("/", async (c) => {
   c.header("Cache-Control", "public, max-age=60");
@@ -146,6 +147,7 @@ export const adminSignInRouter = new Hono<AppEnv>()
           inArray(coreUserIdentities.provider, [
             "slack",
             "discord",
+            "dingtalk",
             "google",
             "github",
             "steam",
@@ -154,7 +156,7 @@ export const adminSignInRouter = new Hono<AppEnv>()
         ),
       )
       .all();
-    const chat = before.discord ? "discord" : "slack";
+    const chat = before.discord ? "discord" : before.dingtalk ? "dingtalk" : "slack";
     const on: Record<string, boolean> = { ...next, email };
     const stillIn = mine.some((i) => i.provider === chat || on[methodOf(i.provider)] === true);
     if (mine.length > 0 && !stillIn) {

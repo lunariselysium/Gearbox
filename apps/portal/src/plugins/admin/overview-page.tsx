@@ -40,7 +40,7 @@ const SECTIONS: { title: string; pages: AdminPage[] }[] = [
       {
         label: "Integrations",
         to: "/admin/integrations",
-        does: "Connect Slack or Discord, switch edge boxes on, and see what else your apps use.",
+        does: "Connect Slack, Discord, or DingTalk, switch edge boxes on, and see what else your apps use.",
       },
       {
         label: "Boxes",

@@ -5,6 +5,7 @@ import { createDb } from "../db";
 import { coreUserIdentities, coreUsers } from "../db/schema";
 import type { AppEnv } from "../types";
 import { discordForTeam } from "./discord-install";
+import { isPlaceholderEmail } from "./email-sign-in";
 import { newId } from "./id";
 import { createSession } from "./session";
 
@@ -87,7 +88,7 @@ export async function signInWithDiscord(
       message: "Join your team's Discord server first, then sign in with Discord again.",
     };
   }
-  if (!person.email) {
+  if (!person.email || isPlaceholderEmail(person.email)) {
     return {
       result: "failed",
       message:

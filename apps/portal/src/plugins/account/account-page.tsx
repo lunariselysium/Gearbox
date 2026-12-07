@@ -14,6 +14,7 @@ import {
 } from "@g3/ui";
 import { Shield } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
+import { AiFillDingtalkCircle } from "react-icons/ai";
 import { FaDiscord, FaGithub, FaGoogle, FaSlack, FaSteam } from "react-icons/fa";
 import { Link } from "react-router-dom";
 import { g3id as api } from "../../lib/api";
@@ -31,7 +32,7 @@ type Me = {
   id: string;
   email: string;
   displayName: string;
-  /** The name on the chat account they joined with (Slack or Discord). */
+  /** The name on the chat account they joined with (Slack, Discord, or DingTalk). */
   username?: string | null;
   status: string;
   isAdmin: boolean;
@@ -52,6 +53,7 @@ const PROVIDER_LABELS: Record<string, string> = {
   google: "Google",
   slack: "Slack",
   discord: "Discord",
+  dingtalk: "DingTalk",
   github: "GitHub",
   steam: "Steam",
 };
@@ -63,7 +65,8 @@ const MULTI_ACCOUNT = [
   { provider: "steam", Icon: FaSteam },
 ];
 
-const isChat = (provider: string) => provider === "slack" || provider === "discord";
+const isChat = (provider: string) =>
+  provider === "slack" || provider === "discord" || provider === "dingtalk";
 
 /**
  * Their sign-ins in the order the page lists them: the team's chat first (the account they joined
@@ -297,7 +300,9 @@ export function AccountPage() {
         </div>
         <div className="min-w-0 flex-1">
           <p className="text-secondary-900 font-semibold truncate">{me.displayName}</p>
-          <p className="text-secondary-600 text-sm truncate">{me.email}</p>
+          {!me.email.endsWith(".invalid") && (
+            <p className="text-secondary-600 text-sm truncate">{me.email}</p>
+          )}
         </div>
         {STATUS_TONES[me.status] && (
           <Badge colors={STATUS_TONES[me.status]}>
@@ -344,18 +349,16 @@ export function AccountPage() {
                   </p>
                 </div>
                 {/* The team's chat stays linked: members join through it. */}
-                {identity.provider !== "slack" &&
-                  identity.provider !== "discord" &&
-                  me.identities.length > 1 && (
-                    <ConfirmButton
-                      size="sm"
-                      label={unlinkingProvider === identity.id ? "Unlinking…" : "Unlink"}
-                      confirmLabel="Unlink"
-                      question={`Unlink ${label}? You won't be able to sign in with it.`}
-                      disabled={unlinkingProvider === identity.id}
-                      onConfirm={() => void handleUnlink(identity.id)}
-                    />
-                  )}
+                {!isChat(identity.provider) && me.identities.length > 1 && (
+                  <ConfirmButton
+                    size="sm"
+                    label={unlinkingProvider === identity.id ? "Unlinking…" : "Unlink"}
+                    confirmLabel="Unlink"
+                    question={`Unlink ${label}? You won't be able to sign in with it.`}
+                    disabled={unlinkingProvider === identity.id}
+                    onConfirm={() => void handleUnlink(identity.id)}
+                  />
+                )}
               </div>
             );
           })}
@@ -385,8 +388,14 @@ export function AccountPage() {
             Connect Discord
           </a>
         )}
-        {/* Only on a team that signs in with email, and never from a kiosk. */}
-        {methods.email === true && me.sessionType === "oauth" && (
+        {methods.dingtalk === true && !me.identities.some((i) => i.provider === "dingtalk") && (
+          <a href={linkUrl("dingtalk")} className={`${buttonClass()} mt-3 w-full`}>
+            <AiFillDingtalkCircle size={16} />
+            Connect DingTalk
+          </a>
+        )}
+        {/* Only on a team that signs in with email, and never from a kiosk or a placeholder address. */}
+        {methods.email === true && me.sessionType === "oauth" && !me.email.endsWith(".invalid") && (
           <PasswordSection
             email={me.email}
             hasPassword={me.identities.some((i) => i.provider === "local")}

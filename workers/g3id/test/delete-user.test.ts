@@ -98,4 +98,58 @@ describe("deleting a user", () => {
 
     expect((await remove("no-such-user")).status).toBe(404);
   });
+
+  it("keeps the team's DingTalk installation and webhooks when the admin who created them is deleted", async () => {
+    const team = await testEnv.DB.prepare(
+      "INSERT INTO teams (id, team_number, name, created_at, updated_at) VALUES ('frc99123', 99123, 'DingTalk Team', 1, 1)",
+    )
+      .run()
+      .then(() => "frc99123");
+    const adminId = await createUser({ teamId: team, isAdmin: true });
+    const otherAdminId = await createUser({ teamId: team, isAdmin: true });
+    const admin = await sessionCookie(adminId);
+    const otherAdmin = await sessionCookie(otherAdminId);
+
+    expect(
+      (
+        await g3id("/admin/dingtalk", {
+          method: "POST",
+          cookie: otherAdmin,
+          body: { orgName: "Team 99123" },
+        })
+      ).status,
+    ).toBe(200);
+
+    const createdWebhook = await g3id("/admin/dingtalk/webhooks", {
+      method: "POST",
+      cookie: otherAdmin,
+      body: {
+        name: "General",
+        webhookUrl: "https://oapi.dingtalk.com/robot/send?access_token=del-user-tok",
+        signingSecret: "SECdeleteusertest123",
+      },
+    });
+    expect(createdWebhook.status).toBe(201);
+    const { id: webhookId } = (await createdWebhook.json()) as { id: string };
+
+    const deleted = await g3id(`/admin/users/${otherAdminId}`, {
+      method: "DELETE",
+      cookie: admin,
+    });
+    expect(deleted.status).toBe(200);
+
+    expect(
+      await testEnv.DB.prepare(
+        "SELECT corp_id, installed_by FROM dingtalk_installations WHERE team_id = ?",
+      )
+        .bind(team)
+        .first(),
+    ).toEqual({ corp_id: "test-dingtalk-corp", installed_by: null });
+
+    expect(
+      await testEnv.DB.prepare("SELECT name, created_by FROM dingtalk_webhooks WHERE id = ?")
+        .bind(webhookId)
+        .first(),
+    ).toEqual({ name: "General", created_by: null });
+  });
 });

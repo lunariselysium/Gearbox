@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { ErrorBanner, NotYourTeam, PublicSiteLink, buttonClass, useTeamNames } from "@g3/ui";
 import { useEffect, useState } from "react";
+import { AiFillDingtalkCircle } from "react-icons/ai";
 import { FaDiscord, FaGithub, FaGoogle, FaSlack, FaSteam } from "react-icons/fa";
 import { MdEmail } from "react-icons/md";
 import { Link, useNavigate, useSearchParams } from "react-router-dom";
@@ -11,6 +12,7 @@ const apiBase = import.meta.env.VITE_API_BASE_URL ?? "";
 const PROVIDERS = [
   { method: "slack", label: "Slack", Icon: FaSlack },
   { method: "discord", label: "Discord", Icon: FaDiscord },
+  { method: "dingtalk", label: "DingTalk", Icon: AiFillDingtalkCircle },
   { method: "google", label: "Google", Icon: FaGoogle },
   { method: "github", label: "GitHub", Icon: FaGithub },
   { method: "steam", label: "Steam", Icon: FaSteam },
@@ -61,8 +63,10 @@ export function LoginPage() {
 
         <div className="space-y-3">
           {PROVIDERS.filter((p) =>
-            // Discord only for a team that uses it; the others until the team says they're off.
-            p.method === "discord" ? methods.discord === true : methods[p.method] !== false,
+            // Discord and DingTalk only for a team that uses them; the others until the team says they're off.
+            p.method === "discord" || p.method === "dingtalk"
+              ? methods[p.method] === true
+              : methods[p.method] !== false,
           ).map(({ method, label, Icon }) => (
             <a
               key={method}

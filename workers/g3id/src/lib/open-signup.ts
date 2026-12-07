@@ -4,6 +4,7 @@ import { eq } from "drizzle-orm";
 import { createDb } from "../db";
 import { coreUserIdentities, coreUsers, teamSignInMethods } from "../db/schema";
 import type { AppEnv } from "../types";
+import { isPlaceholderEmail } from "./email-sign-in";
 import { newId } from "./id";
 import { nameToken } from "./signup-name";
 
@@ -97,7 +98,7 @@ export async function signUpWithProvider(
   if (!(await openSignupOn(env, teamId))) {
     return { result: "failed", message: `Your team doesn't let people sign up with ${label}.` };
   }
-  if (!person.email) {
+  if (!person.email || isPlaceholderEmail(person.email)) {
     return {
       result: "failed",
       message: `Your ${label} account has no verified email. Add one in ${label}'s settings, then try again.`,

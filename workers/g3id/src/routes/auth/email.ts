@@ -8,6 +8,7 @@ import { sessionCookieOptions } from "../../lib/cookie";
 import {
   cleanEmail,
   emailSignInOn,
+  isPlaceholderEmail,
   passwordProblem,
   sendAccountExists,
   sendCode,
@@ -112,6 +113,7 @@ async function bootstrapAdmin(db: Db) {
 
 /** The account with this address on the team, with its password's hash if it has one. */
 async function accountOf(db: Db, teamId: string, email: string) {
+  if (isPlaceholderEmail(email)) return null;
   const user = await db
     .select({
       id: coreUsers.id,
@@ -160,11 +162,15 @@ export const emailAuthRouter = new Hono<AppEnv>()
       if (off) return c.json({ error: off }, 403);
     }
 
+    const invalid = { error: "Invalid email or password." };
+    if (isPlaceholderEmail(email)) {
+      return c.json(invalid, 401);
+    }
+
     const key = await loginKey(email);
     if (await loginBlocked(c.env, key)) {
       return c.json({ error: "Too many tries. Wait 15 minutes and try again." }, 429);
     }
-    const invalid = { error: "Invalid email or password." };
     const account = await accountOf(db, team, email);
     const valid =
       !!account?.identity?.passwordHash &&
@@ -256,7 +262,10 @@ export const emailAuthRouter = new Hono<AppEnv>()
     ]);
     const off = await methodOff(c.env, team, "email");
     if (off) return c.json({ error: off }, 403);
-    const email = cleanEmail(user?.email) ?? "";
+    const email = cleanEmail(user?.email);
+    if (!email) {
+      return c.json({ error: "Your account has no email to send a code to." }, 400);
+    }
     const checked = await useCode(c.env, {
       teamId: team,
       purpose: "add-password",
@@ -464,6 +473,9 @@ export const emailAuthRouter = new Hono<AppEnv>()
 
     if (!email || !password) {
       return c.json({ error: "email and password query params required" }, 400);
+    }
+    if (isPlaceholderEmail(email)) {
+      return c.json({ error: "Placeholder .invalid email addresses cannot be used." }, 400);
     }
     if (password.length < 8) {
       return c.json({ error: "Password must be at least 8 characters." }, 400);

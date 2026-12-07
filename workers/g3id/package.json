@@ -21,6 +21,7 @@
   "dependencies": {
     "@g3/auth": "workspace:*",
     "@g3/demo": "workspace:*",
+    "@g3/dingtalk": "workspace:*",
     "@g3/discord": "workspace:*",
     "@g3/site-config": "workspace:*",
     "@g3/slack": "workspace:*",

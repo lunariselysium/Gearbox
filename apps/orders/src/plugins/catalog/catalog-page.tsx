@@ -24,12 +24,10 @@ import { priceIsFresh } from "../requests/draft";
 import type { RequestDone, RequestFrom } from "../requests/request-page";
 import { invalidateCatalog } from "./catalog-data";
 import { ItemEditor } from "./item-editor";
-import { findByLink } from "./link-match";
+import { findByLink, parsePastedLink } from "./link-match";
 import { buildIndex, searchIds } from "./search";
 
 const PAGE = 30;
-
-const LINKS = /https?:\/\/[^\s<>"']+/g;
 
 /** A part's Request button opens the request page for it. */
 const Composer = createContext<{ add: (item: CatalogItem) => void; wishlist: boolean }>({
@@ -90,18 +88,26 @@ export function CatalogPage() {
   };
   const addPart = (item: CatalogItem) => openRequest({ catalog: String(item.id) });
 
-  // The search box is an omnibox: words search the catalog; a pasted link opens a request for it
-  // right away, from its catalog part when the catalog has it (else New Request looks it up).
-  // Not in the public demo, where nothing typed leaves the page: it offers a sample link instead.
-  const pasted = isDemoPage ? [] : (query.match(LINKS) ?? []);
-  const link = pasted.length > 0 && query.replace(LINKS, "").trim() === "";
+  // The search box is an omnibox: words search the catalog; a pasted link (or CN share snippet)
+  // opens a request for it right away, from its catalog part when the catalog has it (else New
+  // Request looks it up or prefills manual entry). Not in the public demo, where nothing typed
+  // leaves the page: it offers a sample link instead.
+  const parsedLink = isDemoPage ? null : parsePastedLink(query);
+  const link = parsedLink !== null;
   // biome-ignore lint/correctness/useExhaustiveDependencies: open once the link and catalog are in
   useEffect(() => {
-    const first = pasted[0];
-    if (!link || !data || !first) return;
-    const linked = findByLink(data.items, first);
+    if (!parsedLink || !data) return;
+    const linked = findByLink(data.items, parsedLink.url);
     setQuery("");
-    openRequest(linked ? { catalog: String(linked.id) } : { urls: first });
+    openRequest(
+      linked
+        ? { catalog: String(linked.id) }
+        : {
+            urls: parsedLink.url,
+            ...(parsedLink.title ? { title: parsedLink.title } : {}),
+            ...(parsedLink.vendor ? { vendor: parsedLink.vendor } : {}),
+          },
+    );
   }, [link, data]);
   const fromList = useLoad(async () => {
     const id = params.get("list");

@@ -3,18 +3,19 @@ import { apiPath } from "@g3/site-config";
 import { Card, ConfirmQuestion, ErrorBanner, Loading, Page, Switch } from "@g3/ui";
 import { useEffect, useState } from "react";
 import type { IconType } from "react-icons";
+import { AiFillDingtalkCircle } from "react-icons/ai";
 import { FaDiscord, FaGithub, FaGoogle, FaSlack, FaSteam } from "react-icons/fa";
 import { MdEmail, MdPersonAdd, MdPin } from "react-icons/md";
 import { g3id } from "../../lib/api";
 
 // The ways the team's members sign in (G3ID's /admin/team/sign-in, through /api/~id). The team's
-// chat (Slack, or Discord for a team that connected Discord) is always on: members join through it.
+// chat (Slack, Discord, or DingTalk, whichever it connected) is always on: members join through it.
 // Admins can also let people sign up with Google, GitHub or email (`openSignup`), and sign in with an
 // email and password (`email`), both off by default.
 
 type Optional = "google" | "github" | "steam" | "pin" | "email";
 type State = {
-  methods: Record<Optional | "slack" | "discord", boolean>;
+  methods: Record<Optional | "slack" | "discord" | "dingtalk", boolean>;
   /** Active members who can sign in only with that method. */
   onlyWith: Record<Optional, number>;
   /** People can sign up with Google or GitHub, not only the team's chat. */
@@ -69,7 +70,7 @@ export function SignInPage() {
     setBusy(true);
     setError("");
     try {
-      const { slack: _slack, discord: _discord, ...current } = state.methods;
+      const { slack: _slack, discord: _discord, dingtalk: _dingtalk, ...current } = state.methods;
       const res = await fetch(`${apiPath("id")}/admin/team/sign-in`, {
         method: "PUT",
         credentials: "include",
@@ -86,8 +87,12 @@ export function SignInPage() {
     }
   }
 
-  const chat = state?.methods.discord ? "Discord" : "Slack";
-  const ChatIcon = state?.methods.discord ? FaDiscord : FaSlack;
+  const chat = state?.methods.discord ? "Discord" : state?.methods.dingtalk ? "DingTalk" : "Slack";
+  const ChatIcon = state?.methods.discord
+    ? FaDiscord
+    : state?.methods.dingtalk
+      ? AiFillDingtalkCircle
+      : FaSlack;
   return (
     <Page
       title="Sign-in"

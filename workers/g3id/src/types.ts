@@ -26,6 +26,17 @@ export type AppEnv = {
     DISCORD_CLIENT_SECRET: string;
     DISCORD_BOT_TOKEN: string;
     DISCORD_REDIRECT_URI?: string;
+    /**
+     * DingTalk Enterprise Internal App (one app per deployment, optional): credentials and
+     * optional static-IP proxy override (`oapiBaseUrl`, `proxySecret`).
+     */
+    DINGTALK_CLIENT_ID?: string;
+    DINGTALK_CLIENT_SECRET?: string;
+    DINGTALK_ROBOT_CODE?: string;
+    DINGTALK_CORP_ID?: string;
+    DINGTALK_REDIRECT_URI?: string;
+    DINGTALK_API_PROXY_URL?: string;
+    DINGTALK_API_PROXY_SECRET?: string;
     /** Encrypts secrets stored in D1, like each team's Slack bot token (`encryptSecret` in @g3/auth). */
     SECRETS_KEY?: string;
     /**

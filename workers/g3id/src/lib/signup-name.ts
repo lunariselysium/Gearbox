@@ -4,6 +4,7 @@ import { createDb } from "../db";
 import { coreUserIdentities, coreUsers } from "../db/schema";
 import type { AppEnv } from "../types";
 import { CHAT_LABELS, type ChatProvider } from "./chat";
+import { isPlaceholderEmail } from "./email-sign-in";
 import { dmAdmins } from "./member-dm";
 import { teamUrl } from "./team";
 
@@ -87,19 +88,22 @@ export async function saveSignupName(
     .where(
       and(
         eq(coreUserIdentities.userId, user.id),
-        inArray(coreUserIdentities.provider, ["slack", "discord"]),
+        inArray(coreUserIdentities.provider, ["slack", "discord", "dingtalk"]),
       ),
     )
     .get();
   const username =
     user.username && user.username !== name && chat
-      ? `, ${user.username} on ${CHAT_LABELS[chat.provider as ChatProvider]}`
+      ? `${user.username} on ${CHAT_LABELS[chat.provider as ChatProvider]}`
       : "";
+  const who = isPlaceholderEmail(user.email)
+    ? username || (chat ? CHAT_LABELS[chat.provider as ChatProvider] : "DingTalk")
+    : `${user.email}${username ? `, ${username}` : ""}`;
   try {
     await dmAdmins(
       env,
       user.teamId,
-      `👋 ${name} (${user.email}${username}) signed up and is waiting for approval: ${teamUrl(env, user.teamId, "portal")}/admin/members/${user.id}`,
+      `👋 ${name} (${who}) signed up and is waiting for approval: ${teamUrl(env, user.teamId, "portal")}/admin/members/${user.id}`,
     );
   } catch (err) {
     console.error("[signup] telling admins about a sign-up failed", err);

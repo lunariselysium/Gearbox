@@ -309,7 +309,7 @@ export function MembersPage() {
     const activeUsers = users.filter((u) => u.status === "active");
     if (activeUsers.length === 0) return;
 
-    const authMethods = ["Slack", "Discord", "Google", "GitHub", "Steam"];
+    const authMethods = ["Slack", "Discord", "DingTalk", "Google", "GitHub", "Steam"];
     const headers = [
       "Name",
       "Username",
@@ -327,6 +327,7 @@ export function MembersPage() {
       const authValues = {
         slack: providerSet.has("slack"),
         discord: providerSet.has("discord"),
+        dingtalk: providerSet.has("dingtalk"),
         google: providerSet.has("google"),
         github: providerSet.has("github"),
         steam: providerSet.has("steam"),
@@ -342,6 +343,7 @@ export function MembersPage() {
         u.isMentor ? "TRUE" : "FALSE",
         authValues.slack ? "TRUE" : "FALSE",
         authValues.discord ? "TRUE" : "FALSE",
+        authValues.dingtalk ? "TRUE" : "FALSE",
         authValues.google ? "TRUE" : "FALSE",
         authValues.github ? "TRUE" : "FALSE",
         authValues.steam ? "TRUE" : "FALSE",

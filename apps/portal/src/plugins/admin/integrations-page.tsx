@@ -1,17 +1,22 @@
 // SPDX-License-Identifier: AGPL-3.0-only
-import { type AppName, apiPath, appUrl, site } from "@g3/site-config";
+import { type AppName, apiPath, appUrl, isDemoPage, site } from "@g3/site-config";
 import {
   Badge,
+  Button,
   Card,
   ConfirmButton,
   ErrorBanner,
+  Field,
   Loading,
   Page,
   SuccessBanner,
+  TextField,
   buttonClass,
+  inputClass,
+  invalidateChatChannels,
   tones,
 } from "@g3/ui";
-import { type ReactNode, useEffect, useState } from "react";
+import { type ReactNode, useEffect, useId, useState } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 import { g3id } from "../../lib/api";
 import {
@@ -24,11 +29,11 @@ import { EdgeCard } from "./edge-card";
 
 // The services outside Gearbox the team's apps work with: whether each is connected, what's known
 // about the connection, what the team uses it for, and where it's set up. The team's chat is
-// connected here: Slack (G3ID's /admin/slack and /slack/install) or Discord (/admin/discord and
-// /auth/discord/install), through /api/~id, one at a time; each sends the admin back here. Edge
-// boxes are switched on here too (edge-card.tsx). The
-// others' status comes from the app that connects them (its /team-settings), and they're set up
-// in that app.
+// connected here: Slack (G3ID's /admin/slack and /slack/install), Discord (/admin/discord and
+// /auth/discord/install), or DingTalk (/admin/dingtalk and /admin/dingtalk/webhooks), through
+// /api/~id, one at a time. Edge boxes are switched on here too (edge-card.tsx). The others'
+// status comes from the app that connects them (its /team-settings), and they're set up in that
+// app.
 
 type Status = IntegrationStatus | "loading" | "unknown";
 
@@ -45,6 +50,20 @@ type DiscordStatus = {
   connected: boolean;
   guildId: string | null;
   guildName: string | null;
+};
+
+type DingTalkStatus = {
+  connected: boolean;
+  corpId: string | null;
+  orgName: string | null;
+  canConnect: boolean;
+};
+
+type DingTalkWebhook = {
+  id: string;
+  name: string;
+  createdAt: number;
+  updatedAt: number;
 };
 
 /** What the team uses an integration for, by the app that uses it ("id" and null: always). */
@@ -79,6 +98,10 @@ const SLACK_USES: Use[] = [
 ];
 const DISCORD_USES: Use[] = [
   { app: null, text: "Signing in: members of your server sign in with Discord." },
+  ...CHAT_USES,
+];
+const DINGTALK_USES: Use[] = [
+  { app: null, text: "Signing in: members of your organization sign in with DingTalk." },
   ...CHAT_USES,
 ];
 
@@ -132,12 +155,14 @@ function IntegrationCard({
   status,
   uses,
   children,
+  footer,
 }: {
   name: string;
   summary: string;
   status?: Status;
   uses: string[];
   children?: ReactNode;
+  footer?: ReactNode;
 }) {
   const known = status && typeof status !== "string" ? status : null;
   return (
@@ -176,6 +201,7 @@ function IntegrationCard({
           </div>
         )}
         {children && <div className="mt-3 flex flex-wrap items-center gap-2">{children}</div>}
+        {footer}
       </Card>
     </li>
   );
@@ -189,8 +215,20 @@ export function IntegrationsPage() {
   const [statuses, setStatuses] = useState<Record<string, Status>>({});
   const [slack, setSlack] = useState<SlackStatus | "loading" | "unknown">("loading");
   const [discord, setDiscord] = useState<DiscordStatus | "loading" | "unknown">("loading");
+  const [dingtalk, setDingtalk] = useState<DingTalkStatus | "loading" | "unknown">("loading");
+  const [webhooks, setWebhooks] = useState<DingTalkWebhook[] | "loading" | "unknown">([]);
+  const [orgName, setOrgName] = useState("");
+  const [webhookName, setWebhookName] = useState("");
+  const [webhookUrl, setWebhookUrl] = useState("");
+  const [signingSecret, setSigningSecret] = useState("");
   const [error, setError] = useState(searchParams.get("error") ?? "");
+  const [dingtalkSuccess, setDingtalkSuccess] = useState("");
+  const [webhookError, setWebhookError] = useState("");
+  const [webhookSuccess, setWebhookSuccess] = useState("");
   const [busy, setBusy] = useState(false);
+  const [addingWebhook, setAddingWebhook] = useState(false);
+  const [testingId, setTestingId] = useState<string | null>(null);
+  const webhooksHeadingId = useId();
 
   async function loadSlack() {
     try {
@@ -212,10 +250,39 @@ export function IntegrationsPage() {
     }
   }
 
+  async function loadDingTalkWebhooks() {
+    setWebhooks("loading");
+    try {
+      const res = await g3id.admin.dingtalk.webhooks.$get();
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as { webhooks: DingTalkWebhook[] };
+      setWebhooks(data.webhooks);
+    } catch {
+      setWebhooks("unknown");
+    }
+  }
+
+  async function loadDingTalk() {
+    try {
+      const res = await g3id.admin.dingtalk.$get();
+      if (!res.ok) throw new Error();
+      const data = (await res.json()) as DingTalkStatus;
+      setDingtalk(data);
+      if (data.connected) {
+        void loadDingTalkWebhooks();
+      } else {
+        setWebhooks([]);
+      }
+    } catch {
+      setDingtalk("unknown");
+    }
+  }
+
   // biome-ignore lint/correctness/useExhaustiveDependencies: loads once
   useEffect(() => {
     loadSlack();
     loadDiscord();
+    loadDingTalk();
     platform<LibraryApp[]>("/team/library")
       .then((library) => {
         setApps(library);
@@ -238,6 +305,7 @@ export function IntegrationsPage() {
       const res = await g3id.admin.slack.$delete();
       if (!res.ok) throw new Error();
       await loadSlack();
+      invalidateChatChannels();
     } catch {
       setError("Couldn't disconnect Slack.");
     } finally {
@@ -252,6 +320,7 @@ export function IntegrationsPage() {
       const res = await g3id.admin.discord.$delete();
       if (!res.ok) throw new Error();
       await loadDiscord();
+      invalidateChatChannels();
     } catch {
       setError("Couldn't disconnect Discord.");
     } finally {
@@ -259,10 +328,114 @@ export function IntegrationsPage() {
     }
   }
 
+  async function connectDingTalk() {
+    setBusy(true);
+    setError("");
+    setDingtalkSuccess("");
+    try {
+      const trimmed = orgName.trim();
+      const res = await g3id.admin.dingtalk.$post({
+        json: trimmed ? { orgName: trimmed } : {},
+      });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't connect DingTalk.");
+      setOrgName("");
+      setDingtalkSuccess("DingTalk is connected.");
+      await loadDingTalk();
+      invalidateChatChannels();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't connect DingTalk.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function disconnectDingTalk() {
+    setBusy(true);
+    setError("");
+    setDingtalkSuccess("");
+    setWebhookError("");
+    setWebhookSuccess("");
+    try {
+      const res = await g3id.admin.dingtalk.$delete();
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't disconnect DingTalk.");
+      setWebhooks([]);
+      await loadDingTalk();
+      invalidateChatChannels();
+    } catch (reason) {
+      setError(reason instanceof Error ? reason.message : "Couldn't disconnect DingTalk.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function addWebhook() {
+    setAddingWebhook(true);
+    setWebhookError("");
+    setWebhookSuccess("");
+    try {
+      const res = await g3id.admin.dingtalk.webhooks.$post({
+        json: {
+          name: webhookName.trim(),
+          webhookUrl: webhookUrl.trim(),
+          signingSecret: signingSecret.trim(),
+        },
+      });
+      const data = (await res.json().catch(() => ({}))) as DingTalkWebhook & { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't add webhook.");
+      setWebhookName("");
+      setWebhookUrl("");
+      setSigningSecret("");
+      setWebhookSuccess(`Added "${data.name}".`);
+      await loadDingTalkWebhooks();
+      invalidateChatChannels();
+    } catch (reason) {
+      setWebhookError(reason instanceof Error ? reason.message : "Couldn't add webhook.");
+    } finally {
+      setAddingWebhook(false);
+    }
+  }
+
+  async function removeWebhook(id: string) {
+    setBusy(true);
+    setWebhookError("");
+    setWebhookSuccess("");
+    try {
+      const res = await g3id.admin.dingtalk.webhooks[":id"].$delete({ param: { id } });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't remove webhook.");
+      setWebhookSuccess("Webhook removed.");
+      await loadDingTalkWebhooks();
+      invalidateChatChannels();
+    } catch (reason) {
+      setWebhookError(reason instanceof Error ? reason.message : "Couldn't remove webhook.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function testWebhook(id: string) {
+    setTestingId(id);
+    setWebhookError("");
+    setWebhookSuccess("");
+    try {
+      const res = await g3id.admin.dingtalk.webhooks[":id"].test.$post({ param: { id } });
+      const data = (await res.json().catch(() => ({}))) as { error?: string };
+      if (!res.ok) throw new Error(data.error ?? "Couldn't send test message.");
+      setWebhookSuccess("Test message sent.");
+    } catch (reason) {
+      setWebhookError(reason instanceof Error ? reason.message : "Couldn't send test message.");
+    } finally {
+      setTestingId(null);
+    }
+  }
+
   const on = new Set(apps?.filter((a) => a.enabled).map((a) => a.slug) ?? []);
-  // A team uses one chat at a time: the other can be connected once this one is disconnected.
+  // A team uses one chat at a time: another can be connected once the active one is disconnected.
   const slackOn = typeof slack !== "string" && slack.connected;
   const discordOn = typeof discord !== "string" && discord.connected;
+  const dingtalkOn = typeof dingtalk !== "string" && dingtalk.connected;
   const usesOf = (uses: Use[]) =>
     uses.filter((u) => u.app === null || on.has(u.app)).map((u) => u.text);
   const shown = INTEGRATIONS.filter((i) => usesOf(i.uses).length > 0);
@@ -295,7 +468,132 @@ export function IntegrationsPage() {
               ]
             : undefined,
         };
+  const dingtalkStatus: Status =
+    typeof dingtalk === "string"
+      ? dingtalk
+      : {
+          connected: dingtalk.connected,
+          facts: dingtalk.connected
+            ? [
+                { label: "Organization", value: dingtalk.orgName ?? "Unnamed" },
+                ...(dingtalk.corpId ? [{ label: "Corp ID", value: dingtalk.corpId }] : []),
+              ]
+            : undefined,
+        };
   const connected = searchParams.get("connected");
+
+  const dingtalkFooter =
+    dingtalkOn && !slackOn && !discordOn ? (
+      <div className="mt-4 space-y-3 border-t border-line pt-4">
+        <div>
+          <h3 id={webhooksHeadingId} className="font-semibold text-sm text-secondary-900">
+            Group webhooks
+          </h3>
+          <p className="text-sm text-secondary-600">
+            Add Custom Group Robot webhooks so apps can post to your DingTalk groups.
+          </p>
+        </div>
+
+        {webhookError && <ErrorBanner message={webhookError} />}
+        {webhookSuccess && <SuccessBanner message={webhookSuccess} />}
+
+        {webhooks === "loading" ? (
+          <Loading />
+        ) : webhooks === "unknown" ? (
+          <p className="text-sm text-secondary-500">Couldn't load group webhooks.</p>
+        ) : webhooks.length === 0 ? (
+          <p className="text-sm text-secondary-500">No group webhooks added yet.</p>
+        ) : (
+          <ul className="divide-y divide-line rounded-lg border border-line">
+            {webhooks.map((w) => (
+              <li
+                key={w.id}
+                className="flex flex-wrap items-center justify-between gap-2 px-3 py-2"
+              >
+                <span
+                  className="min-w-0 flex-1 truncate font-medium text-sm text-secondary-900"
+                  title={w.name}
+                >
+                  {w.name}
+                </span>
+                <div className="flex shrink-0 flex-wrap items-center gap-2">
+                  <Button
+                    size="sm"
+                    variant="secondary"
+                    disabled={testingId === w.id || busy || isDemoPage}
+                    onClick={() => void testWebhook(w.id)}
+                  >
+                    {testingId === w.id ? "Sending…" : "Send test"}
+                  </Button>
+                  <ConfirmButton
+                    size="sm"
+                    label="Remove"
+                    question={`Remove "${w.name}"? Apps configured to post there will stop receiving messages.`}
+                    disabled={busy || isDemoPage}
+                    onConfirm={() => void removeWebhook(w.id)}
+                  />
+                </div>
+              </li>
+            ))}
+          </ul>
+        )}
+
+        <form
+          aria-labelledby={webhooksHeadingId}
+          className="space-y-3 rounded-lg bg-inset p-3"
+          onSubmit={(e) => {
+            e.preventDefault();
+            void addWebhook();
+          }}
+        >
+          <Field label="Name">
+            <TextField
+              name="webhookName"
+              kind="linkName"
+              required
+              maxLength={80}
+              placeholder="e.g. Build alerts"
+              value={webhookName}
+              onChange={(e) => setWebhookName(e.target.value)}
+              disabled={addingWebhook || busy || isDemoPage}
+            />
+          </Field>
+          <Field label="Webhook URL">
+            <TextField
+              name="webhookUrl"
+              kind="url"
+              type="url"
+              required
+              autoCorrect="off"
+              autoCapitalize="none"
+              spellCheck={false}
+              placeholder="https://oapi.dingtalk.com/robot/send?access_token=..."
+              value={webhookUrl}
+              onChange={(e) => setWebhookUrl(e.target.value)}
+              disabled={addingWebhook || busy || isDemoPage}
+            />
+          </Field>
+          <Field label="Signing secret (加签)">
+            <input
+              name="signingSecret"
+              type="password"
+              autoComplete="off"
+              required
+              minLength={6}
+              maxLength={256}
+              placeholder="SEC..."
+              className={inputClass}
+              value={signingSecret}
+              onChange={(e) => setSigningSecret(e.target.value)}
+              disabled={addingWebhook || busy || isDemoPage}
+            />
+          </Field>
+          <Button type="submit" size="sm" disabled={addingWebhook || busy || isDemoPage}>
+            {addingWebhook ? "Adding…" : "Add webhook"}
+          </Button>
+        </form>
+      </div>
+    ) : undefined;
 
   return (
     <Page
@@ -306,6 +604,7 @@ export function IntegrationsPage() {
       {error && <ErrorBanner message={error} />}
       {connected === "1" && slackOn && <SuccessBanner message="Slack is connected." />}
       {connected === "discord" && discordOn && <SuccessBanner message="Discord is connected." />}
+      {dingtalkSuccess && dingtalkOn && <SuccessBanner message={dingtalkSuccess} />}
       <ul className="space-y-3">
         <IntegrationCard
           name="Slack"
@@ -313,12 +612,13 @@ export function IntegrationsPage() {
           status={slackStatus}
           uses={usesOf(SLACK_USES)}
         >
-          {typeof slack !== "string" && slack.canConnect && discordOn && (
+          {typeof slack !== "string" && slack.canConnect && (discordOn || dingtalkOn) && (
             <p className="text-sm text-secondary-500">
-              Your team uses Discord. Disconnect it to use Slack instead.
+              Your team uses {discordOn ? "Discord" : "DingTalk"}. Disconnect it to use Slack
+              instead.
             </p>
           )}
-          {typeof slack !== "string" && slack.canConnect && !discordOn && (
+          {typeof slack !== "string" && slack.canConnect && !discordOn && !dingtalkOn && (
             <>
               <a href={`${apiPath("id")}/slack/install`} className={linkButton}>
                 {slack.connected ? "Reconnect" : "Connect Slack"}
@@ -347,12 +647,12 @@ export function IntegrationsPage() {
           status={discordStatus}
           uses={usesOf(DISCORD_USES)}
         >
-          {typeof discord !== "string" && slackOn && (
+          {typeof discord !== "string" && (slackOn || dingtalkOn) && (
             <p className="text-sm text-secondary-500">
-              Your team uses Slack. Disconnect it to use Discord instead.
+              Your team uses {slackOn ? "Slack" : "DingTalk"}. Disconnect it to use Discord instead.
             </p>
           )}
-          {typeof discord !== "string" && !slackOn && (
+          {typeof discord !== "string" && !slackOn && !dingtalkOn && (
             <>
               <a href={`${apiPath("id")}/auth/discord/install`} className={linkButton}>
                 {discord.connected ? "Reconnect" : "Connect Discord"}
@@ -367,6 +667,63 @@ export function IntegrationsPage() {
                 />
               )}
             </>
+          )}
+        </IntegrationCard>
+
+        <IntegrationCard
+          name="DingTalk"
+          summary="Your team's DingTalk organization."
+          status={dingtalkStatus}
+          uses={usesOf(DINGTALK_USES)}
+          footer={dingtalkFooter}
+        >
+          {typeof dingtalk !== "string" && (slackOn || discordOn) && (
+            <p className="text-sm text-secondary-500">
+              Your team uses {slackOn ? "Slack" : "Discord"}. Disconnect it to use DingTalk instead.
+            </p>
+          )}
+          {typeof dingtalk !== "string" &&
+            !slackOn &&
+            !discordOn &&
+            !dingtalk.connected &&
+            (!dingtalk.canConnect ? (
+              <p className="text-sm text-secondary-500">
+                Connecting DingTalk isn't set up on this server yet.
+              </p>
+            ) : (
+              <form
+                className="flex w-full flex-wrap items-end gap-2"
+                onSubmit={(e) => {
+                  e.preventDefault();
+                  void connectDingTalk();
+                }}
+              >
+                <div className="min-w-0 flex-1">
+                  <Field label="Organization name (optional)">
+                    <TextField
+                      name="orgName"
+                      kind="teamName"
+                      maxLength={100}
+                      placeholder="Your DingTalk org name"
+                      value={orgName}
+                      onChange={(e) => setOrgName(e.target.value)}
+                      disabled={busy || isDemoPage}
+                    />
+                  </Field>
+                </div>
+                <Button type="submit" size="sm" disabled={busy || isDemoPage}>
+                  {busy ? "Connecting…" : "Connect DingTalk"}
+                </Button>
+              </form>
+            ))}
+          {typeof dingtalk !== "string" && !slackOn && !discordOn && dingtalk.connected && (
+            <ConfirmButton
+              size="sm"
+              label="Disconnect"
+              question="Disconnect DingTalk? Members can't sign in with DingTalk, and the apps can't message anyone, until it's connected again."
+              disabled={busy || isDemoPage}
+              onConfirm={() => void disconnectDingTalk()}
+            />
           )}
         </IntegrationCard>
 

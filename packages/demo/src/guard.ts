@@ -26,6 +26,9 @@ export const DEMO_BLOCKED: readonly Blocked[] = [
   { app: "id", method: "DELETE", path: /^\/admin\/slack$/ },
   { app: "id", method: "*", path: /^\/auth\/discord\/(install|link)/ },
   { app: "id", method: "DELETE", path: /^\/admin\/discord$/ },
+  { app: "id", method: "*", path: /^\/auth\/dingtalk(\/|$)/ },
+  { app: "id", method: "POST", path: /^\/admin\/dingtalk(\/webhooks(\/[^/]+\/test)?)?$/ },
+  { app: "id", method: "DELETE", path: /^\/admin\/dingtalk(\/webhooks\/[^/]+)?$/ },
   { app: "id", method: "PUT", path: /^\/admin\/team\/sign-in/ },
   // Team Appearance: visitors can try the editor, but not save it.
   { app: "id", method: "PUT", path: /^\/admin\/team\/ui/ },

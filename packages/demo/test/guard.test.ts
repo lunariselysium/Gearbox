@@ -64,6 +64,14 @@ describe("demoBlocked", () => {
     expect(demoBlocked("id", "GET", "/slack/install")).toBe(true);
     expect(demoBlocked("id", "GET", "/auth/discord/install")).toBe(true);
     expect(demoBlocked("id", "DELETE", "/admin/discord")).toBe(true);
+    expect(demoBlocked("id", "GET", "/auth/dingtalk")).toBe(true);
+    expect(demoBlocked("id", "GET", "/auth/dingtalk/link")).toBe(true);
+    expect(demoBlocked("id", "GET", "/auth/dingtalk/callback")).toBe(true);
+    expect(demoBlocked("id", "POST", "/admin/dingtalk")).toBe(true);
+    expect(demoBlocked("id", "DELETE", "/admin/dingtalk")).toBe(true);
+    expect(demoBlocked("id", "POST", "/admin/dingtalk/webhooks")).toBe(true);
+    expect(demoBlocked("id", "DELETE", "/admin/dingtalk/webhooks/wh-1")).toBe(true);
+    expect(demoBlocked("id", "POST", "/admin/dingtalk/webhooks/wh-1/test")).toBe(true);
     expect(demoBlocked("shop", "POST", "/admin/chat/config")).toBe(true);
     expect(demoBlocked("platform", "PUT", "/team/library/orders")).toBe(true);
     expect(demoBlocked("edge", "POST", "/boxes/pairing-codes")).toBe(true);
@@ -79,6 +87,8 @@ describe("demoBlocked", () => {
   it("lets ordinary work through", () => {
     expect(demoBlocked("orders", "POST", "/requests")).toBe(false);
     expect(demoBlocked("id", "POST", "/admin/users/demo-9999-04/approve")).toBe(false);
+    expect(demoBlocked("id", "GET", "/admin/dingtalk")).toBe(false);
+    expect(demoBlocked("id", "GET", "/admin/dingtalk/webhooks")).toBe(false);
   });
 });
 

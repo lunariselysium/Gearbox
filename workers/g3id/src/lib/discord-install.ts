@@ -1,12 +1,12 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { eq } from "drizzle-orm";
 import { createDb } from "../db";
-import { discordInstallations, slackInstallations } from "../db/schema";
+import { dingtalkInstallations, discordInstallations, slackInstallations } from "../db/schema";
 import type { AppEnv } from "../types";
 
 // Each team's Discord server. One Discord app (one bot token, the DISCORD_BOT_TOKEN secret) is
-// added to every team's server; a team's row says which server is its own. A team has Discord or
-// Slack, never both (docs/roadmap/discord.md).
+// added to every team's server; a team's row says which server is its own. A team has Discord,
+// Slack, or DingTalk, never more than one (docs/roadmap/discord.md).
 
 type Env = AppEnv["Bindings"];
 
@@ -36,8 +36,8 @@ export async function teamForGuild(env: Env, guildId: string): Promise<string | 
 }
 
 /**
- * Saves (or replaces) a team's server. "taken" when another team has that server, "slack" when
- * the team still has Slack connected (it disconnects Slack first).
+ * Saves (or replaces) a team's server. "taken" when another team has that server, "slack" or
+ * "dingtalk" when the team still has another chat connected (it disconnects first).
  */
 export async function saveDiscordInstallation(
   env: Env,
@@ -47,16 +47,24 @@ export async function saveDiscordInstallation(
     guildName: string | null;
     installedBy: string | null;
   },
-): Promise<"saved" | "taken" | "slack"> {
+): Promise<"saved" | "taken" | "slack" | "dingtalk"> {
   const db = createDb(env.DB);
   const owner = await teamForGuild(env, install.guildId);
   if (owner && owner !== install.teamId) return "taken";
-  const slack = await db
-    .select({ teamId: slackInstallations.teamId })
-    .from(slackInstallations)
-    .where(eq(slackInstallations.teamId, install.teamId))
-    .get();
+  const [slack, dingtalk] = await Promise.all([
+    db
+      .select({ teamId: slackInstallations.teamId })
+      .from(slackInstallations)
+      .where(eq(slackInstallations.teamId, install.teamId))
+      .get(),
+    db
+      .select({ teamId: dingtalkInstallations.teamId })
+      .from(dingtalkInstallations)
+      .where(eq(dingtalkInstallations.teamId, install.teamId))
+      .get(),
+  ]);
   if (slack) return "slack";
+  if (dingtalk) return "dingtalk";
   const now = Math.floor(Date.now() / 1000);
   const values = {
     guildId: install.guildId,

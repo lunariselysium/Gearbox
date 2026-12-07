@@ -40,6 +40,7 @@ STEAM_REDIRECT_URI = "http://localhost:5173/api/auth/steam/callback"
 # Discord (docs/deploy.md, "Discord"): set DISCORD_CLIENT_ID here and DISCORD_CLIENT_SECRET and
 # DISCORD_BOT_TOKEN in .dev.vars. Discord is always offered, so they're required.
 DISCORD_REDIRECT_URI = "http://localhost:5173/api/auth/discord/callback"
+DINGTALK_REDIRECT_URI = "http://localhost:5173/api/auth/dingtalk/callback"
 FRONTEND_URL = "http://localhost:5173"
 # Turnstile, for signing up without chat (docs/deploy.md, "Turnstile"): Cloudflare's test keys,
 # which always pass. Production and staging set both as secrets.

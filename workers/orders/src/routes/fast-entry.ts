@@ -268,9 +268,10 @@ export const suggestRouter = new Hono<AppEnv>().post(
     const key = productKey(input.url);
     // The catalog's category for this product (any of its options), so the requester doesn't
     // have to pick one for a part the catalog already knows.
-    // An option's key is the product's with "?variant=<id>" after it. Compared by prefix, not with
-    // LIKE: D1 refuses LIKE patterns over 50 bytes, which a product link easily is.
-    const optionPrefix = `${key}?variant=`;
+    // An option's key is the product's with "?variant=<id>" or "?sku=<id>" after it. Compared by
+    // prefix, not with LIKE: D1 refuses LIKE patterns over 50 bytes, which a product link easily is.
+    const variantPrefix = `${key}?variant=`;
+    const skuPrefix = `${key}?sku=`;
     const inCatalog = key
       ? await db
           .select({
@@ -285,7 +286,8 @@ export const suggestRouter = new Hono<AppEnv>().post(
               teamId,
               or(
                 eq(catalogItems.productKey, key),
-                sql`substr(${catalogItems.productKey}, 1, ${optionPrefix.length}) = ${optionPrefix}`,
+                sql`substr(${catalogItems.productKey}, 1, ${variantPrefix.length}) = ${variantPrefix}`,
+                sql`substr(${catalogItems.productKey}, 1, ${skuPrefix.length}) = ${skuPrefix}`,
               ),
             ),
           )

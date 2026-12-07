@@ -3,16 +3,17 @@ import MiniSearch from "minisearch";
 import { PRIORITY } from "../../shared/priority";
 import { STATUS } from "../../shared/status-badge";
 import type { OrderRequest, PartList } from "../../shared/types";
-import { isNumber, processTerm, tokenize } from "../catalog/search";
+import { isCjk, isNumber, processTerm, tokenize, tokenizeQuery } from "../catalog/search";
 
 // Fuzzy find over a list's requests and over the lists themselves, with the catalog's matching:
 // sizes written any way ('1/2"' finds '0.5 in'), prefixes ("bear" finds "bearing") and typos in
-// words, not numbers. Every word typed must match something.
+// words, not numbers or CJK tokens. Every word typed must match something.
 
 const SEARCH_OPTIONS = {
-  prefix: (term: string) => !isNumber(term),
+  tokenize: tokenizeQuery,
+  prefix: (term: string) => !isNumber(term) && !isCjk(term),
   fuzzy: (term: string) =>
-    isNumber(term) || term.length < 4 ? false : term.length < 6 ? 0.25 : 0.34,
+    isNumber(term) || isCjk(term) || term.length < 4 ? false : term.length < 6 ? 0.25 : 0.34,
   combineWith: "AND" as const,
 };
 

@@ -15,6 +15,7 @@ import { Link, useSearchParams } from "react-router-dom";
 import { api, getErrorMessage } from "../../shared/api";
 import type { CatalogItem } from "../../shared/types";
 import { useLoad } from "../../shared/use-load";
+import { isCnVendor, parsePastedLinks } from "../catalog/link-match";
 import {
   type Draft,
   DraftCard,
@@ -25,8 +26,6 @@ import {
   lookUpDraft,
   variantPatch,
 } from "./draft";
-
-const LINK = /https?:\/\/[^\s<>"']+/g;
 
 /** Runs `fn` over items with at most `limit` in flight (lookups go out through the shop box). */
 async function eachLimited<T>(items: T[], limit: number, fn: (item: T) => Promise<void>) {
@@ -100,14 +99,103 @@ export function useRequestComposer({
     update(draft.key, await lookUpDraft(draft.url));
   }
 
-  async function lookUp(text: string) {
-    const urls = [...new Set(text.match(LINK) ?? [])];
-    if (urls.length === 0) return setError("Paste at least one link (starting with http).");
+  async function suggestForManual(row: Draft) {
+    try {
+      const res = await api.suggest.$post({
+        json: {
+          url: row.url,
+          vendor: row.vendor,
+          sku: null,
+          title: row.sourceTitle || row.name,
+          variant: null,
+        },
+      });
+      if (!res.ok) return;
+      const s = await res.json();
+      setDrafts((all) =>
+        all.map((d) => {
+          if (d.key !== row.key) return d;
+          const hintSource =
+            s.category?.source === "history"
+              ? "same as last time"
+              : s.category?.source === "vendor"
+                ? "vendor's default"
+                : "keyword";
+          return {
+            ...d,
+            history: s.history ?? d.history,
+            ...(!d.categoryId && s.category
+              ? {
+                  categoryId: String(s.category.id),
+                  categoryHint: `${hintSource}${s.category.detail ? ` (${s.category.detail})` : ""}`,
+                }
+              : {}),
+            ...(d.packQuantity === "1" && !d.packUnit && (s.packQuantity || s.packQuantityGuess)
+              ? {
+                  packQuantity: String(s.packQuantity ?? s.packQuantityGuess ?? 1),
+                  packUnit: s.packUnit ?? s.packUnitGuess ?? "",
+                  packGuessed: !s.packQuantity && !!s.packQuantityGuess,
+                }
+              : {}),
+            ...(!d.catalogCategory && (s.catalogCategory || s.catalogCategoryGuess)
+              ? {
+                  catalogCategory: s.catalogCategory ?? s.catalogCategoryGuess ?? "",
+                  catalogKnown: !!s.catalogCategory,
+                  catalogCategoryGuessed: !s.catalogCategory && !!s.catalogCategoryGuess,
+                }
+              : {}),
+          };
+        }),
+      );
+    } catch {
+      // Suggestions are a convenience; manual entry still works without them.
+    }
+  }
+
+  /** Prefills a draft in manual entry mode (no scraping) for CN e-commerce links or share snippets. */
+  async function prefillManual(items: { url: string; title?: string; vendor?: string }[]) {
     setError(null);
     setSubmitted(null);
-    const fresh = urls.map((u) => ({ ...blank(u), state: "loading" as const }));
+    const fresh = items.map((item) => ({
+      ...blank(item.url),
+      vendor: item.vendor ?? "",
+      name: item.title ?? "",
+      sourceTitle: item.title ?? "",
+      state: "ready" as const,
+    }));
     setDrafts((all) => [...all.filter((d) => d.url || d.name), ...fresh]);
-    await eachLimited(fresh, 3, fill);
+    await eachLimited(fresh, 3, suggestForManual);
+  }
+
+  async function lookUp(text: string) {
+    const parsedItems = parsePastedLinks(text);
+    if (parsedItems.length === 0) {
+      return setError("Paste at least one link (starting with http).");
+    }
+    setError(null);
+    setSubmitted(null);
+    if (parsedItems.length === 1 && (isCnVendor(parsedItems[0].vendor) || parsedItems[0].title)) {
+      await prefillManual(parsedItems);
+      return;
+    }
+    const manualItems = parsedItems.filter((p) => isCnVendor(p.vendor) || !!p.title);
+    const lookupItems = parsedItems.filter((p) => !isCnVendor(p.vendor) && !p.title);
+    const manualRows = manualItems.map((item) => ({
+      ...blank(item.url),
+      vendor: item.vendor ?? "",
+      name: item.title ?? "",
+      sourceTitle: item.title ?? "",
+      state: "ready" as const,
+    }));
+    const lookupRows = lookupItems.map((item) => ({
+      ...blank(item.url),
+      state: "loading" as const,
+    }));
+    setDrafts((all) => [...all.filter((d) => d.url || d.name), ...manualRows, ...lookupRows]);
+    await Promise.all([
+      eachLimited(manualRows, 3, suggestForManual),
+      eachLimited(lookupRows, 3, fill),
+    ]);
   }
 
   /** An empty row, for a part with no link. */
@@ -142,6 +230,8 @@ export function useRequestComposer({
   // biome-ignore lint/correctness/useExhaustiveDependencies: run once on arrival
   useEffect(() => {
     const handed = params.get("urls");
+    const handedTitle = params.get("title")?.trim() || undefined;
+    const handedVendor = params.get("vendor")?.trim() || undefined;
     const picked = params.get("catalog");
     if (started.current) return;
     // One at a time: the first link, the picked part, or an empty row to fill in by hand.
@@ -157,7 +247,21 @@ export function useRequestComposer({
         replace: true,
       },
     );
-    if (handed) void lookUp(onDone ? (handed.match(LINK)?.[0] ?? handed) : handed);
+    if (handed) {
+      const parsedList = parsePastedLinks(handed);
+      if (parsedList.length === 1) {
+        const parsed = parsedList[0];
+        const title = handedTitle ?? parsed.title;
+        const vendor = handedVendor ?? parsed.vendor;
+        if (isCnVendor(vendor) || title) {
+          void prefillManual([{ url: parsed.url, title, vendor }]);
+        } else {
+          void lookUp(parsed.url);
+        }
+      } else {
+        void lookUp(onDone ? (parsedList[0]?.url ?? handed) : handed);
+      }
+    }
     if (picked) void fromCatalog(picked);
   }, []);
 

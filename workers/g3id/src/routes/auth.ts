@@ -201,11 +201,18 @@ export const authRouter = new Hono<AppEnv>()
     }
 
     // Members join through the team's chat, so it stays linked.
-    if (identity.provider === "slack" || identity.provider === "discord") {
-      return c.json(
-        { error: `Cannot unlink ${identity.provider === "slack" ? "Slack" : "Discord"}.` },
-        400,
-      );
+    if (
+      identity.provider === "slack" ||
+      identity.provider === "discord" ||
+      identity.provider === "dingtalk"
+    ) {
+      const label =
+        identity.provider === "slack"
+          ? "Slack"
+          : identity.provider === "discord"
+            ? "Discord"
+            : "DingTalk";
+      return c.json({ error: `Cannot unlink ${label}.` }, 400);
     }
 
     if (identity.provider !== (c.req.query("provider") ?? identity.provider)) {

@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { tones } from "@g3/ui";
+import { AiFillDingtalkCircle } from "react-icons/ai";
 import { FaDiscord, FaGithub, FaGoogle, FaKey, FaSlack, FaSteam } from "react-icons/fa";
 
 // What the Users list and a member's page share.
@@ -76,6 +77,12 @@ export function ProviderIcon({ provider }: { provider: string }) {
           <FaDiscord />
         </span>
       );
+    case "dingtalk":
+      return (
+        <span className={`${cls} text-primary-500`} title="DingTalk">
+          <AiFillDingtalkCircle />
+        </span>
+      );
     case "github":
       return (
         <span className={`${cls} text-secondary-700`} title="GitHub">
@@ -103,6 +110,7 @@ export function ProviderIcon({ provider }: { provider: string }) {
 export const PROVIDERS: Record<string, string> = {
   slack: "Slack",
   discord: "Discord",
+  dingtalk: "DingTalk",
   google: "Google",
   github: "GitHub",
   steam: "Steam",

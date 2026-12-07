@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: AGPL-3.0-only
 import { NotYourTeam, buttonClass, chatName, useTeamChat, useTeamNames } from "@g3/ui";
 import { useEffect, useState } from "react";
+import { AiFillDingtalkCircle } from "react-icons/ai";
 import { FaDiscord, FaGithub, FaGoogle, FaSlack } from "react-icons/fa";
 import { MdEmail } from "react-icons/md";
 import { Link } from "react-router-dom";
@@ -18,10 +19,16 @@ type Methods = Partial<Record<"google" | "github" | "email" | "openSignup", bool
 
 export function SignupPage() {
   const names = useTeamNames();
-  // A team on Discord signs its members up with Discord; any other, with Slack.
+  // A team on Discord or DingTalk signs its members up with it; any other, with Slack.
   const chat = useTeamChat();
-  const Icon = chat === "discord" ? FaDiscord : FaSlack;
-  const start = chat === "discord" ? "/auth/discord" : "/auth/slack/initiate";
+  const Icon =
+    chat === "discord" ? FaDiscord : chat === "dingtalk" ? AiFillDingtalkCircle : FaSlack;
+  const start =
+    chat === "discord"
+      ? "/auth/discord"
+      : chat === "dingtalk"
+        ? "/auth/dingtalk"
+        : "/auth/slack/initiate";
 
   // Whether the team also lets people sign up with Google or GitHub.
   const [methods, setMethods] = useState<Methods>({});

@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: AGPL-3.0-only
+import { exportTeamRows, teamExport } from "@g3/auth";
 import type { DiscordGuild, DiscordUser } from "@g3/discord";
 import { demoTeamId, parseTeamId } from "@g3/site-config";
-import { and, eq, inArray, isNull, ne, sql } from "drizzle-orm";
+import { and, eq, inArray, isNotNull, isNull, ne, sql } from "drizzle-orm";
 import { Hono } from "hono";
 import { createDb } from "../db";
 import {
   coreSessions,
   coreSlackLinkCodes,
   coreUserIdentities,
+  coreUserPins,
   coreUsers,
+  dingtalkInstallations,
+  dingtalkWebhooks,
   discordInstallations,
+  kioskDevices,
+  slackInstallations,
+  teamSignInMethods,
+  teamStoragePolicy,
+  teamUiSettings,
   teams,
 } from "../db/schema";
 import {
@@ -30,11 +39,12 @@ import { saveInstallation } from "../lib/slack-install";
 import { storagePolicy } from "../lib/storage-policy";
 import { siteTeamId } from "../lib/team";
 import { logToTeam } from "../lib/team-log";
+import { manifest } from "../manifest";
 import type { AppEnv } from "../types";
 
 // For other workers only, over service bindings: the platform worker signs teams up through these,
 // and its operator console (roadmap 2.8) deletes and hands over teams through them.
-// Apps read a team's members and send its Slack or Discord messages through them (@g3/auth).
+// Apps read a team's members and send its Slack, Discord, or DingTalk messages through them (@g3/auth).
 // The gateway never answers /api/internal, and production workers have no other public address.
 
 type NewTeam = { id: string; teamNumber: number; name: string };
@@ -60,6 +70,10 @@ const DELETE_TEAM = [
   `UPDATE slack_installations SET installed_by = NULL WHERE installed_by IN ${MEMBERS}`,
   "DELETE FROM discord_installations WHERE team_id = ?1",
   `UPDATE discord_installations SET installed_by = NULL WHERE installed_by IN ${MEMBERS}`,
+  "DELETE FROM dingtalk_webhooks WHERE team_id = ?1",
+  `UPDATE dingtalk_webhooks SET created_by = NULL WHERE created_by IN ${MEMBERS}`,
+  "DELETE FROM dingtalk_installations WHERE team_id = ?1",
+  `UPDATE dingtalk_installations SET installed_by = NULL WHERE installed_by IN ${MEMBERS}`,
   `UPDATE core_users SET merged_into_user_id = NULL WHERE merged_into_user_id IN ${MEMBERS}`,
   "DELETE FROM core_users WHERE team_id = ?1",
   "DELETE FROM teams WHERE id = ?1",
@@ -87,6 +101,8 @@ const MOVE_TEAM = [
   ...MOVE_EMAIL_SENDS,
   "UPDATE slack_installations SET team_id = ?2 WHERE team_id = ?1",
   "UPDATE discord_installations SET team_id = ?2 WHERE team_id = ?1",
+  "UPDATE dingtalk_installations SET team_id = ?2 WHERE team_id = ?1",
+  "UPDATE dingtalk_webhooks SET team_id = ?2 WHERE team_id = ?1",
   "DELETE FROM teams WHERE id = ?1",
 ];
 
@@ -108,7 +124,7 @@ type NewInstallation = {
 
 /**
  * Deletes a team from G3ID: every account in it, their sign-ins and sessions, its kiosks and its
- * Slack or Discord connection. Returns the deleted accounts' ids.
+ * Slack, Discord, or DingTalk connection. Returns the deleted accounts' ids.
  */
 export async function deleteTeam(env: AppEnv["Bindings"], id: string): Promise<string[]> {
   const db = createDb(env.DB);
@@ -130,13 +146,14 @@ export async function deleteTeam(env: AppEnv["Bindings"], id: string): Promise<s
         .all()
     : [];
   await env.DB.batch(DELETE_TEAM.map((sql) => env.DB.prepare(sql).bind(id)));
-  // Sessions are looked up in KV; without their user they'd fail anyway, but don't leave them.
-  await Promise.all(
-    sessions.flatMap(({ id: session }) => [
+  // Sessions and cached DingTalk tokens are looked up in KV; clean them up.
+  await Promise.all([
+    env.SESSIONS.delete(`dingtalk:app_token:${id}`),
+    ...sessions.flatMap(({ id: session }) => [
       env.SESSIONS.delete(`session:${session}`),
       env.SESSIONS.delete(`session:${session}:meta`),
     ]),
-  );
+  ]);
   return members.map((m) => m.id);
 }
 
@@ -199,7 +216,7 @@ export const internalRouter = new Hono<AppEnv>()
       )
       .orderBy(coreUsers.displayName)
       .all();
-    // Who the team's bot can DM: members with its chat (Slack or Discord) linked.
+    // Who the team's bot can DM: members with its chat (Slack, Discord, or DingTalk) linked.
     const provider = (await chatProvider(c.env, c.req.param("id"))) ?? "slack";
     const withChat = new Set(
       (
@@ -208,7 +225,11 @@ export const internalRouter = new Hono<AppEnv>()
           .from(coreUserIdentities)
           .innerJoin(coreUsers, eq(coreUsers.id, coreUserIdentities.userId))
           .where(
-            and(eq(coreUsers.teamId, c.req.param("id")), eq(coreUserIdentities.provider, provider)),
+            and(
+              eq(coreUsers.teamId, c.req.param("id")),
+              eq(coreUserIdentities.provider, provider),
+              provider === "dingtalk" ? isNotNull(coreUserIdentities.providerOrgUserId) : undefined,
+            ),
           )
           .all()
       ).map((r) => r.userId),
@@ -294,8 +315,57 @@ export const internalRouter = new Hono<AppEnv>()
       .all();
     return c.json(users);
   })
+  // A team's data for its admins (omitting encrypted secrets, password hashes, and tokens).
+  .get("/teams/:id/export", async (c) => {
+    const teamId = c.req.param("id");
+    const db = createDb(c.env.DB);
+    const tables = await exportTeamRows(
+      db,
+      teamId,
+      [
+        teamUiSettings,
+        teamSignInMethods,
+        teamStoragePolicy,
+        coreUsers,
+        coreUserPins,
+        kioskDevices,
+        slackInstallations,
+        discordInstallations,
+        dingtalkInstallations,
+        dingtalkWebhooks,
+      ],
+      {
+        dingtalk_webhooks: ["webhookUrlEncrypted", "signingSecretEncrypted"],
+        slack_installations: ["botTokenEncrypted"],
+        kiosk_devices: ["token"],
+      },
+    );
+    tables.core_user_identities = await db
+      .select({
+        id: coreUserIdentities.id,
+        userId: coreUserIdentities.userId,
+        provider: coreUserIdentities.provider,
+        providerId: coreUserIdentities.providerId,
+        providerEmail: coreUserIdentities.providerEmail,
+        providerOrgUserId: coreUserIdentities.providerOrgUserId,
+        tokenExpiresAt: coreUserIdentities.tokenExpiresAt,
+        tokenScopes: coreUserIdentities.tokenScopes,
+        createdAt: coreUserIdentities.createdAt,
+        updatedAt: coreUserIdentities.updatedAt,
+      })
+      .from(coreUserIdentities)
+      .innerJoin(coreUsers, eq(coreUsers.id, coreUserIdentities.userId))
+      .where(eq(coreUsers.teamId, teamId))
+      .all();
+    return c.json(
+      teamExport(manifest, teamId, tables, [
+        "Encrypted Slack bot tokens, DingTalk webhook URLs and signing secrets, user password hashes and OAuth tokens, and kiosk device tokens are omitted; reconnect integrations and kiosks after importing.",
+      ]),
+    );
+  })
   // An operator deletes a team, with every account in it, their sign-ins and sessions, its kiosks
-  // and its Slack connection. The site's team (site.ts) can't be: its apps' data isn't per team.
+  // and its Slack, Discord, or DingTalk connection. The site's team (site.ts) can't be: its apps'
+  // data isn't per team.
   .delete("/teams/:id", async (c) => {
     const id = c.req.param("id");
     if (id === siteTeamId) return c.json({ error: "The site's own team can't be deleted." }, 409);
@@ -337,16 +407,18 @@ export const internalRouter = new Hono<AppEnv>()
     return c.json({ ok: true });
   })
   // The same message to every active admin of the team, each in a DM from its own bot on its chat
-  // (Slack or Discord; the platform tells them when an app is switched on or off). Admins without
-  // the chat linked aren't sent one; 404 when the team has no chat. `text` is in Gearbox's chat
-  // format (lib/chat.ts).
+  // (Slack, Discord, or DingTalk; the platform tells them when an app is switched on or off).
+  // Admins without the chat linked aren't sent one; 404 when the team has no chat. `text` is in
+  // Gearbox's chat format (lib/chat.ts).
   .post("/teams/:id/chat/dm-admins", async (c) => {
     const body = await c.req.json<{ text?: unknown }>().catch(() => ({}) as { text?: unknown });
     const text = typeof body.text === "string" ? body.text.trim() : "";
     if (!text || text.length > 4000)
       return c.json({ error: "text is required (up to 4000)." }, 400);
     const result = await dmAdmins(c.env, c.req.param("id"), text);
-    if (!result) return c.json({ error: "This team hasn't connected Slack or Discord." }, 404);
+    if (!result) {
+      return c.json({ error: "This team hasn't connected Slack, Discord, or DingTalk." }, 404);
+    }
     return c.json({ ok: true, sent: result.sent, admins: result.members });
   })
   // A message from the team's own bot to some of its members, by G3ID id (Orders' approvals,
@@ -366,7 +438,9 @@ export const internalRouter = new Hono<AppEnv>()
       return c.json({ error: "userIds is required (up to 100)." }, 400);
     }
     const result = await dmMembers(c.env, c.req.param("id"), text, inArray(coreUsers.id, userIds));
-    if (!result) return c.json({ error: "This team hasn't connected Slack or Discord." }, 404);
+    if (!result) {
+      return c.json({ error: "This team hasn't connected Slack, Discord, or DingTalk." }, 404);
+    }
     return c.json({ ok: true, sent: result.sent, members: result.members });
   })
   // Which apps the team has on (the platform's app library), for an app whose feature needs
@@ -398,9 +472,9 @@ export const internalRouter = new Hono<AppEnv>()
       : c.json({ error: "The team's log couldn't be written." }, 502);
   })
   // A post from the team's own bot in one of its channels (Shop's release and daily summary
-  // posts, the platform's notifications), on Slack or Discord, whichever the team has. 404 when
-  // the team has no chat; the service's own refusal (not_in_channel, ...) is passed back as the
-  // error.
+  // posts, the platform's notifications), on Slack, Discord, or DingTalk, whichever the team has.
+  // 404 when the team has no chat; the service's own refusal (not_in_channel, ...) is passed back
+  // as the error.
   .post("/teams/:id/chat/message", async (c) => {
     const body = await c.req
       .json<{ channel?: unknown; text?: unknown }>()
@@ -408,7 +482,9 @@ export const internalRouter = new Hono<AppEnv>()
     const { channel, text } = body;
     const teamId = c.req.param("id");
     const chat = await chatForTeam(c.env, teamId);
-    if (!chat) return c.json({ error: "This team hasn't connected Slack or Discord." }, 404);
+    if (!chat) {
+      return c.json({ error: "This team hasn't connected Slack, Discord, or DingTalk." }, 404);
+    }
     if (typeof channel !== "string" || !isChatChannelId(chat.provider, channel)) {
       return c.json({ error: `channel must be a ${CHAT_LABELS[chat.provider]} channel ID.` }, 400);
     }
@@ -446,6 +522,7 @@ export const internalRouter = new Hono<AppEnv>()
       return c.json({ error: "That Discord server is already connected to another team." }, 409);
     }
     if (saved === "slack") return c.json({ error: "This team already has Slack." }, 409);
+    if (saved === "dingtalk") return c.json({ error: "This team already has DingTalk." }, 409);
     const signIn = await signInWithDiscord(c.env, teamId, body.user);
     if (signIn.result === "failed") return c.json({ error: signIn.message }, 409);
     if (signIn.result !== "signed_in" || !signIn.firstAdmin) {

@@ -35,8 +35,8 @@ export function PendingPage() {
                   it's approved.
                 </span>
                 <span className="block">
-                  {teamChat === "discord"
-                    ? "Then come back to the sign-in page and sign in with Discord."
+                  {teamChat === "discord" || teamChat === "dingtalk"
+                    ? `Then come back to the sign-in page and sign in with ${chat}.`
                     : "Then come back to the sign-in page and sign in with a new code."}
                 </span>
               </>

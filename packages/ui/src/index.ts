@@ -4,7 +4,11 @@ import { useIsOnline } from "./hooks/use-is-online";
 export { useIsOnline };
 
 export { TeamIcon } from "./components/team-icon";
-export { ChannelPicker, type ChannelOption } from "./components/channel-picker";
+export {
+  ChannelPicker,
+  type ChannelOption,
+  invalidateChatChannels,
+} from "./components/channel-picker";
 export { EdgeServices } from "./components/edge-services";
 export {
   activePath,

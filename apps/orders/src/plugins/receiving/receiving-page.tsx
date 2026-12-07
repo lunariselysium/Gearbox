@@ -16,22 +16,12 @@ import {
   useIntake,
 } from "../../shared/receive-dialog";
 import { useLoad } from "../../shared/use-load";
+import { trackingUrl } from "./tracking";
+
+export { trackingUrl };
 
 type Receiving = InferResponseType<typeof api.orders.receiving.$get, 200>;
 type IncomingOrder = Receiving["open"][number];
-
-/** The carrier's tracking page for a tracking number, guessed from its format. */
-export function trackingUrl(tracking: string): { label: string; href: string } {
-  const t = tracking.replace(/\s+/g, "");
-  if (/^1Z[0-9A-Z]{16}$/i.test(t))
-    return { label: "UPS", href: `https://www.ups.com/track?tracknum=${t}` };
-  if (/^(9[2-5]\d{18,20}|82\d{8})$/.test(t)) {
-    return { label: "USPS", href: `https://tools.usps.com/go/TrackConfirmAction?tLabels=${t}` };
-  }
-  if (/^(\d{12}|\d{15}|\d{20})$/.test(t))
-    return { label: "FedEx", href: `https://www.fedex.com/fedextrack/?trknbr=${t}` };
-  return { label: "Track", href: `https://www.google.com/search?q=${encodeURIComponent(t)}` };
-}
 
 /**
  * Packages on the way, by vendor order: anyone signed in marks items received as they arrive.
